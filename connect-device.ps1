@@ -42,6 +42,9 @@ if (!$env:JAVA_HOME -or !(Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin\
         }
     }
     $jdk = $jdkMatches | Sort-Object FullName -Descending | Select-Object -First 1
+    if (!$jdk -and (Test-Path -LiteralPath "$env:ProgramFiles\Android\Android Studio\jbr\bin\java.exe" -PathType Leaf)) {
+        $jdk = Get-Item -LiteralPath "$env:ProgramFiles\Android\Android Studio\jbr"
+    }
     if ($jdk) {
         $env:JAVA_HOME = $jdk.FullName
         $env:Path = "$(Join-Path $env:JAVA_HOME 'bin');$env:Path"
@@ -106,45 +109,111 @@ function Get-WirelessDevices {
     }
 }
 
-function Connect-WirelessDevice([string]$Address, [switch]$Pair) {
-    if (!$Address) { $Address = (Read-Host 'Main Wireless debugging address (example: 42:38961 or 192.168.1.42:38961)').Trim() }
+function Invoke-AdbPairing([string]$PairAddress, [Security.SecureString]$SecureCode) {
+    # Pass exactly six ASCII digits and LF. A PowerShell native pipeline can add a CR
+    # or encoding prefix to the line read by adb. Keep the code off the command line.
+    $process = [Diagnostics.Process]::new()
+    try {
+        $code = ([System.Net.NetworkCredential]::new('', $SecureCode)).Password
+        if ($code -notmatch '^[0-9]{6}\z') { throw 'The pairing code must be exactly six digits.' }
+        $inputBytes = [Text.Encoding]::ASCII.GetBytes($code + [char]10)
+        $process.StartInfo.FileName = $adb
+        $process.StartInfo.Arguments = "pair $PairAddress"
+        $process.StartInfo.UseShellExecute = $false
+        $process.StartInfo.CreateNoWindow = $true
+        $process.StartInfo.RedirectStandardInput = $true
+        $process.StartInfo.RedirectStandardOutput = $true
+        $process.StartInfo.RedirectStandardError = $true
+        # Windows PowerShell's .NET Framework may emit a UTF-8 BOM at Start(), even
+        # when writing to BaseStream. Newer runtimes support a process-local encoding.
+        $encoding = [Text.UTF8Encoding]::new($false)
+        if ($process.StartInfo.PSObject.Properties['StandardInputEncoding']) {
+            $process.StartInfo.StandardInputEncoding = $encoding
+            [void]$process.Start()
+        } else {
+            $originalEncoding = [Console]::InputEncoding
+            try {
+                [Console]::InputEncoding = $encoding
+                [void]$process.Start()
+            } finally {
+                [Console]::InputEncoding = $originalEncoding
+            }
+        }
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $stream = $process.StandardInput.BaseStream
+        $stream.Write($inputBytes, 0, $inputBytes.Length)
+        $stream.Close()
+        $process.WaitForExit()
+        $output = ($stdout.Result + ' ' + $stderr.Result).Replace($code, '******').Trim()
+        $output = ($output -replace '^Enter pairing code:\s*', '').Trim()
+        if ($process.ExitCode -ne 0 -or $output -notmatch 'Successfully paired') {
+            throw "Could not pair with $PairAddress. $output Open 'Pair device with pairing code' again and use its current port and code. Leave that screen open until pairing finishes."
+        }
+        Write-Host $output
+    } finally {
+        if ($inputBytes) { [Array]::Clear($inputBytes, 0, $inputBytes.Length) }
+        $code = $null
+        $process.Dispose()
+    }
+}
+
+function Resolve-WirelessAddress([string]$Address) {
     if ($Address -match '^(?<octet>\d{1,3}):(?<port>\d{1,5})$' -and [int]$Matches.octet -le 255) {
         $Address = "192.168.1.$([int]$Matches.octet):$($Matches.port)"
     }
     if ($Address -notmatch '^(?:[\w.-]+|\[[\da-fA-F:]+\]):\d+$') {
         throw 'Enter the device address in host:port format.'
     }
+    return $Address
+}
+
+function Connect-WirelessDevice([string]$Address, [switch]$Pair) {
+    if (!$Address) { $Address = (Read-Host 'Main Wireless debugging address (example: 42:38961 or 192.168.1.42:38961)').Trim() }
+    $Address = Resolve-WirelessAddress $Address
     if ($Pair) {
-        $pairAddress = (Read-Host 'Pairing screen port (example: 39655), or full address').Trim()
+        $deviceHost = $Address -replace ':\d+$', ''
+        $prompt = 'Pairing screen port or address (example: 39655 or 42:39655)'
+        $detected = @()
+        try {
+            $detected = @(Get-WirelessAdvertisements -Pairing | ForEach-Object Address |
+                Where-Object { ($_ -replace ':\d+$', '') -eq $deviceHost } | Sort-Object -Unique)
+        } catch {
+            Write-Verbose 'Wireless discovery unavailable. Enter the port shown on the phone.'
+        }
+        if ($detected.Count -eq 1) { $prompt += " [Enter for $($detected[0])]" }
+        $pairAddress = (Read-Host $prompt).Trim()
+        if (!$pairAddress -and $detected.Count -eq 1) { $pairAddress = $detected[0] }
         if ($pairAddress -match '^\d{1,5}$') {
-            $deviceHost = $Address -replace ':\d+$', ''
             $pairAddress = "${deviceHost}:$pairAddress"
         }
-        if ($pairAddress -notmatch '^(?:[\w.-]+|\[[\da-fA-F:]+\]):\d+$') {
-            throw 'Enter the pairing address in host:port format.'
+        $pairAddress = Resolve-WirelessAddress $pairAddress
+        if (($pairAddress -replace ':\d+$', '') -ne $deviceHost) {
+            throw "The pairing and connection addresses must refer to the same phone ($deviceHost)."
         }
+        if ($pairAddress -eq $Address) {
+            throw "The pairing screen uses a separate port. Use the port next to the six-digit code."
+        }
+        if ($detected.Count -eq 1 -and $pairAddress -ne $detected[0]) {
+            Write-Warning "ADB advertises $($detected[0]) for pairing. Check the port on the phone before entering the code."
+        }
+        Write-Host "Pairing with $pairAddress and connecting to $Address..."
         $secureCode = Read-Host 'Six-digit pairing code' -AsSecureString
         try {
-            $code = ([System.Net.NetworkCredential]::new('', $secureCode)).Password
-            if ($code -notmatch '^[0-9]{6}$') { throw 'The pairing code must be exactly six digits.' }
-            $pairResult = @($code | & $adb pair $pairAddress)
-            $pairExit = $LASTEXITCODE
+            Invoke-AdbPairing -PairAddress $pairAddress -SecureCode $secureCode
         } finally {
-            $code = $null
             $secureCode.Dispose()
-        }
-        $pairResult | ForEach-Object { Write-Host ($_ -replace '^Enter pairing code:\s*', '') }
-        if ($pairExit -ne 0 -or ($pairResult -join "`n") -notmatch 'Successfully paired') {
-            throw 'ADB pairing failed. Open the pairing screen again and use its current address and code.'
         }
     }
     Invoke-Adb connect $Address | ForEach-Object { Write-Host $_ }
     return $Address
 }
 
-function Get-WirelessAdvertisements {
+function Get-WirelessAdvertisements([switch]$Pairing) {
+    $service = if ($Pairing) { 'pairing' } else { 'connect' }
     Invoke-Adb mdns services | ForEach-Object {
-        if ($_ -match '^\s*(?<name>\S+)\s+_adb-tls-connect\._tcp\.?\s+(?<address>\S+:\d+)\s*$') {
+        if ($_ -match '^\s*(?<name>\S+)\s+_adb-tls-(?<service>pairing|connect)\._tcp\.?\s+(?<address>\S+:\d+)\s*$' -and
+            $Matches.service -eq $service) {
             [pscustomobject]@{ Name = $Matches.name; Address = $Matches.address }
         }
     }

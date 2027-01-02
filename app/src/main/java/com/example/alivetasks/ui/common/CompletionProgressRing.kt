@@ -20,11 +20,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
+
+// Alpha alone can make both halves look alike over a translucent card.
+internal fun glassProgressGreen(fraction: Float, dark: Boolean): Color = when {
+    fraction < .5f -> if (dark) Color(0xffb0f3df) else Color(0xff25816f)
+    else -> if (dark) Color(0xff46c397) else Color(0xff095443)
+}
 
 @Composable
-internal fun completionProgressFill(fraction: Float): Color =
-    if (fraction >= 1f) focusEnergyColor("Deep")
-    else focusEnergyColor("Light").copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
+internal fun completionProgressFill(fraction: Float): Color = when {
+    fraction >= 1f -> focusEnergyColor("Deep")
+    LocalHomeGlass.current -> glassProgressGreen(fraction, LocalDarkAppearance.current)
+    else -> focusEnergyColor("Light").copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
+}
 
 @Composable
 internal fun CompletionProgressRing(
@@ -34,7 +43,7 @@ internal fun CompletionProgressRing(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    val fraction = (count.toFloat() / total).coerceIn(0f, 1f)
+    val fraction = if (total > 0) (count.toFloat() / total).coerceIn(0f, 1f) else 0f
     val progress by animateFloatAsState(fraction, label = "Ritual progress")
     val fill = completionProgressFill(fraction)
     val track = Ink.copy(alpha = .14f)

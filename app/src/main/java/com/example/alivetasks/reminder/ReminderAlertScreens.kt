@@ -1,7 +1,6 @@
 package com.example.alivetasks.reminder
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,20 +36,9 @@ import java.util.Locale
 @Composable
 internal fun ReminderAlertTheme(settings: SettingsRepository, content: @Composable () -> Unit) {
     WidgetPickerTheme(settings) {
-        val glass = LocalHomeGlass.current
-        val wallpaper = LocalGlassWallpaper.current
-        val overlayFinish = LocalOverlayGlassFinish.current
-        val overlayOpacity = LocalOverlayWallpaperOpacity.current
-        val placement = remember(wallpaper) { mutableStateOf<WallpaperPlacement?>(null) }
-        val overlayWallpaper = rememberFrostedWallpaper(wallpaper.takeIf { overlayOpacity > 0f }, overlayFinish)
-        CompositionLocalProvider(
-            LocalWallpaperPlacement provides placement,
-            LocalOverlayFrostedWallpaper provides overlayWallpaper
-        ) {
-            Box(Modifier.fillMaxSize().dayHomeBackground()) {
-                HomeWallpaper(wallpaper, glass)
-                content()
-            }
+        Box(Modifier.fillMaxSize().dayHomeBackground()) {
+            HomeWallpaper(LocalGlassWallpaper.current, LocalHomeGlass.current)
+            content()
         }
     }
 }
@@ -239,15 +227,14 @@ private fun AlertButton(
 ) {
     val radius = HomeControlRadius
     val shape = RoundedCornerShape(radius)
-    val glass = LocalHomeGlass.current
     val fill = if (primary) ActionFill else Tile
     Button(
         onClick = action,
         modifier = modifier.heightIn(min = 48.dp)
-            .then(if (glass) Modifier.alertPanel(radius, fill, shape) else Modifier),
+            .glassButtonFace(radius, shape, emphasized = primary),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (glass) Color.Transparent else fill,
+            containerColor = glassAwareButtonContainerColor(fill),
             contentColor = if (primary) ActionLabel else Ink
         )
     ) {
@@ -260,9 +247,7 @@ private fun Modifier.alertPanel(
     radius: androidx.compose.ui.unit.Dp, fill: Color, shape: androidx.compose.ui.graphics.Shape
 ): Modifier {
     val clipped = clip(shape)
-    return if (LocalHomeGlass.current) clipped.threadGlassOverlay(radius, Tile, shape)
-        .background(fill.copy(alpha = fill.alpha * .35f), shape)
-    else clipped.background(fill, shape)
+    return clipped.dayHomeGlass(radius, fill, shape = shape, faceTint = fill.copy(alpha = fill.alpha * .35f))
 }
 
 @Composable

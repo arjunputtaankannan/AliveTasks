@@ -40,6 +40,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -78,7 +81,6 @@ internal fun sampleWallpaper(width: Int, height: Int, aspect: Float, pixelAt: (I
 }
 internal val LocalGlassWallpaper = staticCompositionLocalOf<WallpaperImage?> { null }
 internal val LocalGlassWallpaperSelected = staticCompositionLocalOf { false }
-internal val LocalWallpaperOpacity = androidx.compose.runtime.compositionLocalOf { 1f }
 
 internal enum class GlassFinish(
     val label: String,
@@ -90,16 +92,56 @@ internal enum class GlassFinish(
     SOFT("Soft", 36, .94f)
 }
 
+internal data class GlassLayer(val finish: Float, val opacity: Float, val wallpaper: ImageBitmap? = null) {
+    val frost = glassFrost(finish)
+    val polish = glassPolish(frost)
 
-internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL.ordinal.toFloat() }
+    // Interpolate once per layer, including the in-between positions of the Settings slider.
+    val sampleOpacity: Float = run {
+        val lower = GlassFinish.entries[finish.toInt()]
+        val upper = GlassFinish.entries[(lower.ordinal + 1).coerceAtMost(GlassFinish.entries.lastIndex)]
+        val fraction = finish - lower.ordinal
+        opacity * (lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction)
+    }
+}
 
-internal val LocalFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { null }
-internal val LocalOverlayGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.SOFT.ordinal.toFloat() }
-internal val LocalOverlayWallpaperOpacity = androidx.compose.runtime.compositionLocalOf { .10f }
-internal val LocalOverlayFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { null }
+private val LocalPageGlass = compositionLocalOf { GlassLayer(GlassFinish.NATURAL.ordinal.toFloat(), 1f) }
+private val LocalOverlayGlass = compositionLocalOf { GlassLayer(GlassFinish.SOFT.ordinal.toFloat(), .10f) }
+internal val LocalInGlassOverlay = compositionLocalOf { false }
+
+// Keep the backdrop, sampling coordinates and both finishes together at every app entry point.
+@Composable
+internal fun GlassAppearance(
+    enabled: Boolean,
+    background: GlassBackground,
+    wallpaper: WallpaperImage?,
+    wallpaperSelected: Boolean,
+    finish: Float,
+    opacity: Float,
+    overlayFinish: Float,
+    overlayOpacity: Float,
+    content: @Composable () -> Unit
+) {
+    val image = wallpaper.takeIf { enabled }
+    val placement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
+    val dark = if (enabled) useDarkGlass(image, opacity, wallpaperSelected || background.dark)
+        else LocalDarkAppearance.current
+    CompositionLocalProvider(
+        LocalHomeGlass provides enabled,
+        LocalDarkAppearance provides dark,
+        LocalGlassBackground provides background,
+        LocalGlassWallpaper provides wallpaper,
+        LocalGlassWallpaperSelected provides wallpaperSelected,
+        LocalWallpaperPlacement provides placement,
+        LocalPageGlass provides GlassLayer(finish, wallpaperAlpha(opacity), rememberFrostedWallpaper(image, finish)),
+        LocalOverlayGlass provides GlassLayer(overlayFinish, overlayOpacity,
+            rememberFrostedWallpaper(image.takeIf { overlayOpacity > 0f }, overlayFinish)),
+        content = content
+    )
+}
 
 @Composable
-internal fun rememberFrostedWallpaper(wallpaper: WallpaperImage?, finish: Float): ImageBitmap? =
+private fun rememberFrostedWallpaper(wallpaper: WallpaperImage?, finish: Float): ImageBitmap? =
     remember(wallpaper, finish) {
         wallpaper?.frosted?.takeIf { it.isNotEmpty() }?.let { levels ->
             val index = finish.toInt()
@@ -166,16 +208,18 @@ internal fun useDarkGlass(image: WallpaperImage?, opacity: Float, fallbackDark: 
 internal val LocalHomeGlass = staticCompositionLocalOf { false }
 
 @Composable
+internal fun Modifier.trackWallpaperPlacement(): Modifier {
+    val placement = LocalWallpaperPlacement.current ?: return this
+    return onGloballyPositioned { placement.value = WallpaperPlacement(it.positionOnScreen(), it.size) }
+}
+
+@Composable
 internal fun Modifier.dayHomeBackground(wallpaperSelected: Boolean = LocalGlassWallpaper.current != null): Modifier {
     if (!LocalHomeGlass.current) return background(Paper)
     if (wallpaperSelected) return background(Color(0xff27292c))
 
-    val placement = LocalWallpaperPlacement.current
-    val positioned = if (placement != null) {
-        onGloballyPositioned { placement.value = WallpaperPlacement(it.positionOnScreen(), it.size) }
-    } else this
     val preset = LocalGlassBackground.current
-    return positioned.drawWithCache {
+    return trackWallpaperPlacement().drawWithCache {
         val ambient = preset.ambientReflection(Offset.Zero, size)
         onDrawBehind {
             drawRect(preset.brush)
@@ -191,20 +235,17 @@ internal fun Modifier.dayHomeGlass(
     balanceReflection: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
     overlay: Boolean = false,
-    solidFace: Color? = null
+    faceTint: Color? = null
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
-    val finish = if (overlay) LocalOverlayGlassFinish.current else LocalGlassFinish.current
-    val lower = GlassFinish.entries[finish.toInt()]
-    val upper = GlassFinish.entries[(lower.ordinal + 1).coerceAtMost(GlassFinish.entries.lastIndex)]
-    val fraction = finish - lower.ordinal
-    val frost = glassFrost(finish)
-    val polish = glassPolish(frost)
-    val frostOpacity = lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction
+    // Only the overlay itself masks the page. Children share its finish and opacity, including zero.
+    val layer = if (overlay || LocalInGlassOverlay.current) LocalOverlayGlass.current else LocalPageGlass.current
+    val frost = layer.frost
+    val polish = layer.polish
     val glassWallpaper = LocalGlassWallpaper.current
-    val wallpaper = if (overlay) LocalOverlayFrostedWallpaper.current else LocalFrostedWallpaper.current
-    val opacity = if (overlay) LocalOverlayWallpaperOpacity.current else wallpaperAlpha(LocalWallpaperOpacity.current)
-    val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
+    val wallpaper = layer.wallpaper
+    val opacity = layer.opacity
+    val dark = LocalDarkAppearance.current
     val placement = LocalWallpaperPlacement.current
     val original = glassWallpaper?.image
     val preset = LocalGlassBackground.current
@@ -346,31 +387,27 @@ internal fun Modifier.dayHomeGlass(
         }
         onDrawBehind {
             clipPath(mask) {
-                if (solidFace != null) {
-                    // Keep the label against its paired color while the rim still catches light.
-                    drawRect(solidFace)
-                } else {
-                    if (overlay) {
-                        // Composite the background alone so text behind the overlay stays hidden.
-                        drawRect(fallback.copy(alpha = 1f))
-                        presetBackdrop?.let { drawRect(it, alpha = opacity) }
-                        presetLight?.let { drawRect(it, alpha = opacity) }
-                    }
-                    drawWallpaperSample(lensScale, opacity * if (overlay) 1f else frostOpacity)
-                    val tint = when {
-                        original != null && dark -> Color.Black
-                        original != null -> Color.White
-                        else -> preset.surfaceTint
-                    }
-                    if (presetFace != null) {
-                        drawRect(presetFace)
-                    } else {
-                        drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
-                    }
-                    drawRect(depth)
-                    drawRect(upperReflection)
-                    drawRect(lowerReflection)
+                if (overlay) {
+                    // Composite the background alone so text behind the overlay stays hidden.
+                    drawRect(fallback.copy(alpha = 1f))
+                    presetBackdrop?.let { drawRect(it, alpha = opacity) }
+                    presetLight?.let { drawRect(it, alpha = opacity) }
                 }
+                drawWallpaperSample(lensScale, if (overlay) opacity else layer.sampleOpacity)
+                val tint = when {
+                    original != null && dark -> Color.Black
+                    original != null -> Color.White
+                    else -> preset.surfaceTint
+                }
+                if (presetFace != null) {
+                    drawRect(presetFace)
+                } else {
+                    drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
+                }
+                faceTint?.let { drawRect(it) }
+                drawRect(depth)
+                drawRect(upperReflection)
+                drawRect(lowerReflection)
                 if (lightEdgeShade != null && lightEdgePath != null) {
                     drawPath(lightEdgePath, lightEdgeShade, style = Stroke(lightEdgeWidth))
                 }
@@ -460,8 +497,7 @@ internal fun rememberWallpaper(uri: String?): WallpaperImage? {
 @Composable
 internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean) {
     wallpaper ?: return
-    val opacity = wallpaperAlpha(LocalWallpaperOpacity.current)
-    val placement = if (glassHome) LocalWallpaperPlacement.current else null
+    val opacity = LocalPageGlass.current.opacity
     if (glassHome && opacity < 1f) {
         // Keep the broad colors in their original regions as photo detail fades.
         Image(
@@ -475,9 +511,7 @@ internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean) {
     Image(
         wallpaper.image,
         contentDescription = null,
-        modifier = Modifier.fillMaxSize().then(if (placement == null) Modifier else Modifier.onGloballyPositioned {
-            placement.value = WallpaperPlacement(it.positionOnScreen(), it.size)
-        }),
+        modifier = Modifier.fillMaxSize().then(if (glassHome) Modifier.trackWallpaperPlacement() else Modifier),
         contentScale = ContentScale.Crop,
         alpha = opacity
     )
@@ -506,41 +540,31 @@ internal fun ThreadGlassPanel(
     radius: Dp,
     modifier: Modifier = Modifier,
     color: Color = Tile,
-    solidFace: Color? = null,
+    tint: Color? = null,
     content: @Composable () -> Unit
 ) {
     val glass = LocalHomeGlass.current
     androidx.compose.material3.Surface(
-        modifier = if (glass) modifier.dayHomeGlass(radius, color, solidFace = solidFace) else modifier,
+        modifier = if (glass) modifier.dayHomeGlass(radius, color, faceTint = tint?.copy(alpha = .35f)) else modifier,
         shape = RoundedCornerShape(radius),
-        color = if (glass) Color.Transparent else solidFace ?: color,
+        color = if (glass) Color.Transparent else tint ?: color,
         content = content
     )
 }
 
-internal val useBuiltInGlassButtons: Boolean
-    @Composable get() = LocalHomeGlass.current && !LocalGlassWallpaperSelected.current
-
 @Composable
 internal fun Modifier.glassButtonFace(
-    radius: Dp,
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)
-): Modifier = dayHomeGlass(radius, Paper, shape = shape)
-
-@Composable
-internal fun Modifier.builtInGlassButtonFace(
     radius: Dp,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
     emphasized: Boolean = true
 ): Modifier {
-    if (!useBuiltInGlassButtons) return this
-    val customPrimary = com.example.alivetasks.ui.theme.LocalAppAppearance.current.primaryColor
-    if (emphasized && customPrimary != null) {
-        return dayHomeGlass(radius, Paper, shape = shape, solidFace = ActionFill)
-    }
-    val face = if (emphasized) background(ActionFill.copy(alpha = .26f), shape) else this
-    return face.glassButtonFace(radius, shape)
+    if (!LocalHomeGlass.current) return this
+    val face = dayHomeGlass(radius, Paper, shape = shape)
+    // Tint the complete face so bright reflections don't outline a filled action.
+    return if (emphasized) face.background(ActionFill.copy(alpha = GlassActionOpacity), shape) else face
 }
+
+internal const val GlassActionOpacity = .92f
 
 @Composable
 internal fun Modifier.glassAwareButtonBackground(
@@ -548,18 +572,18 @@ internal fun Modifier.glassAwareButtonBackground(
     fallback: Color,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
     emphasized: Boolean = true
-): Modifier = if (useBuiltInGlassButtons) builtInGlassButtonFace(radius, shape, emphasized)
+): Modifier = if (LocalHomeGlass.current) glassButtonFace(radius, shape, emphasized)
     else background(fallback, shape)
 
 @Composable
 internal fun glassAwareButtonContainerColor(fallback: Color): Color =
-    if (useBuiltInGlassButtons) Color.Transparent else fallback
+    if (LocalHomeGlass.current) Color.Transparent else fallback
 
 @Composable
 internal fun Modifier.glassControlHighlight(enabled: Boolean = true, neutral: Boolean = false): Modifier {
     val whiteThumb = neutral || LocalGlassWallpaperSelected.current
     val customPrimary = com.example.alivetasks.ui.theme.LocalAppAppearance.current.primaryColor.takeUnless { neutral }
-    val swatch = customPrimary ?: if (whiteThumb) Color.White else LocalGlassBackground.current.swatch
+    val swatch = customPrimary ?: if (whiteThumb) Color.White else LocalGlassBackground.current.actionFill
     val shade = if (whiteThumb && customPrimary == null) Color(0xffc9c9c9) else swatch
     val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)
     val opacity = if (enabled) .96f else .52f

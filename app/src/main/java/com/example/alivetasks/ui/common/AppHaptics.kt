@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,9 +113,11 @@ internal fun HapticTextButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    primary: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
-    TextButton(onClick = rememberAppHapticAction(onClick), enabled = enabled, modifier = modifier, content = content)
+    ThreadTextButton(onClick = rememberAppHapticAction(onClick), enabled = enabled, modifier = modifier,
+        primary = primary, content = content)
 }
 
 @Composable
@@ -124,9 +125,13 @@ internal fun HapticIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    showGlassFace: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    IconButton(onClick = rememberAppHapticAction(onClick), modifier = modifier, enabled = enabled, content = content)
+    val action = rememberAppHapticAction(onClick)
+    // Checkmarks and actions inside a chip already have their own surface.
+    if (showGlassFace) ThreadIconButton(action, modifier, enabled, content)
+    else IconButton(action, modifier, enabled, content = content)
 }
 
 @Composable

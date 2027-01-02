@@ -82,7 +82,6 @@ import com.example.alivetasks.ui.quotes.HomeQuote
 import com.example.alivetasks.ui.quotes.DayQuote
 import com.example.alivetasks.ui.quotes.QuoteOptionsRow
 import com.example.alivetasks.ui.theme.GlassBackground
-import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.ui.vault.SecretCard
 import java.time.LocalDate
 
@@ -96,23 +95,13 @@ internal fun WelcomeGlassAppearance(content: @Composable () -> Unit) {
 
     val resources = LocalContext.current.resources
     val wallpaper = remember(resources) { welcomeGlassWallpaper(resources) }
-    val placement = remember { mutableStateOf<WallpaperPlacement?>(null) }
-    CompositionLocalProvider(
-        LocalHomeGlass provides true,
-        LocalDarkAppearance provides useDarkGlass(wallpaper, WelcomeGlassOpacity),
-        LocalGlassBackground provides GlassBackground.OCEAN,
-        LocalGlassWallpaper provides wallpaper,
-        LocalGlassWallpaperSelected provides true,
-        LocalWallpaperPlacement provides placement,
-        LocalWallpaperOpacity provides WelcomeGlassOpacity,
-        LocalGlassFinish provides WelcomeGlassFinish,
-        LocalOverlayGlassFinish provides WelcomeOverlayFinish,
-        LocalOverlayWallpaperOpacity provides WelcomeOverlayOpacity,
-        LocalOverlayFrostedWallpaper provides rememberFrostedWallpaper(wallpaper, WelcomeOverlayFinish),
-        LocalFrostedWallpaper provides rememberFrostedWallpaper(wallpaper, WelcomeGlassFinish)
-    ) {
-        content()
-    }
+    GlassAppearance(
+        enabled = true, background = GlassBackground.OCEAN,
+        wallpaper = wallpaper, wallpaperSelected = true,
+        finish = WelcomeGlassFinish, opacity = WelcomeGlassOpacity,
+        overlayFinish = WelcomeOverlayFinish, overlayOpacity = WelcomeOverlayOpacity,
+        content = content
+    )
 }
 
 @Composable
@@ -149,8 +138,9 @@ private fun WelcomePreviewFrame(feature: WelcomeFeature, modifier: Modifier, onH
                     if (feature == WelcomeFeature.Habits) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CollectionSortButton("Week 24, 2026", ModernIcons.RoundedCalendar) {}
-                            Box(Modifier.dayHomeGlass(HomeControlRadius, Tile).padding(8.dp)) {
-                                Icon(ModernIcons.Archive, null, Modifier.size(16.dp), tint = Ink)
+                            GlassIconFace {
+                                val face = if (glass) Modifier else Modifier.dayHomeGlass(HomeControlRadius, Tile).padding(8.dp)
+                                Icon(ModernIcons.Archive, null, face.size(16.dp), tint = Ink)
                             }
                         }
                     } else if (feature == WelcomeFeature.Notes || feature == WelcomeFeature.Projects) {
@@ -170,6 +160,7 @@ private fun WelcomePreviewFrame(feature: WelcomeFeature, modifier: Modifier, onH
                         feature == WelcomeFeature.QuickAdd) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.dayHomeGlass(HomeControlRadius, Tile, balanceReflection = true)
+                                .heightIn(min = ControlPillHeight)
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 val todayLabel = LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy"))
@@ -273,7 +264,7 @@ private fun PlanPreview() {
     }
     HomeFocusProjectCard(focusProject, open = {})
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Row(Modifier.height(38.dp).clip(RoundedCornerShape(12.dp))
+        Row(Modifier.height(if (LocalHomeGlass.current) GlassControlHeight else 38.dp).clip(RoundedCornerShape(12.dp))
             .dayHomeGlass(12.dp, Tile, balanceReflection = true).padding(horizontal = 3.dp)) {
             DayToolbarAction("Overdue", ModernIcons.Clock, 36.dp, count = 0, countColor = RailRed) {}
             DayToolbarAction("Inbox", ModernIcons.Inbox, 36.dp, count = 1) {}
@@ -600,29 +591,31 @@ private fun TaskQuickAddPreview(modifier: Modifier) {
     val radius = 24.dp
     val shape = RoundedCornerShape(topStart = radius, topEnd = radius)
     val surface = if (LocalHomeGlass.current) Modifier.threadGlassOverlay(radius, Paper, shape) else Modifier.background(Paper)
-    Column(modifier.fillMaxWidth().clip(shape).then(surface)
-        .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TrayTitleLayout("New task", icon = {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(ModernIcons.RoundedTasks, null, tint = Ink, modifier = Modifier.size(22.dp))
+    GlassOverlayContent {
+        Column(modifier.fillMaxWidth().clip(shape).then(surface)
+            .padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TrayTitleLayout("New task", icon = {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(ModernIcons.RoundedTasks, null, tint = Ink, modifier = Modifier.size(22.dp))
+                }
+            }, trailing = { CaptureSaveIcon(true, "Save task") {} }) {
+                TrayInput("Send the first draft", {}, "Task title", "Enter a task title", enabled = false, isTitle = true)
             }
-        }, trailing = { CaptureSaveIcon(true, "Save task") {} }) {
-            TrayInput("Send the first draft", {}, "Task title", "Enter a task title", enabled = false, isTitle = true)
-        }
-        TrayInput("", {}, "Description", "Add details", enabled = false)
-        QuickAddValue("Today", ModernIcons.RoundedCalendar, enabled = true) {}
-        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = FBorder)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            listOf(
-                ModernIcons.RoundedCalendar to "Task schedule",
-                ModernIcons.Bell to "Task reminder",
-                ModernIcons.Flag to "Task priority",
-                ModernIcons.RoundedTasks to "Task subtasks",
-                CaptureLink.PROJECT.icon to "Link project",
-                CaptureLink.NOTE.icon to "Link note"
-            ).forEachIndexed { index, (icon, label) ->
-                HapticIconButton(onClick = {}) { CaptureToolbarIcon(icon, label, selected = index == 0) }
+            TrayInput("", {}, "Description", "Add details", enabled = false)
+            QuickAddValue("Today", ModernIcons.RoundedCalendar, enabled = true) {}
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = FBorder)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                listOf(
+                    ModernIcons.RoundedCalendar to "Task schedule",
+                    ModernIcons.Bell to "Task reminder",
+                    ModernIcons.Flag to "Task priority",
+                    ModernIcons.RoundedTasks to "Task subtasks",
+                    CaptureLink.PROJECT.icon to "Link project",
+                    CaptureLink.NOTE.icon to "Link note"
+                ).forEachIndexed { index, (icon, label) ->
+                    HapticIconButton(onClick = {}) { CaptureToolbarIcon(icon, label, selected = index == 0) }
+                }
             }
         }
     }

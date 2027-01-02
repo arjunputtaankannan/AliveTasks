@@ -104,10 +104,7 @@ internal val ActionFill: Color
         else color
     } ?: when {
         LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xffe5edf6)
-        LocalHomeGlass.current -> {
-            val background = LocalGlassBackground.current
-            lerp(background.swatch, Color.White, if (background.dark) .10f else .16f)
-        }
+        LocalHomeGlass.current -> LocalGlassBackground.current.actionFill
         LocalDarkAppearance.current -> DarkActionSlate
         else -> Ink
     }
@@ -115,8 +112,7 @@ internal val ActionFill: Color
 internal val ActionLabel: Color
     @Composable get() = if (LocalAppAppearance.current.primaryColor != null) onAppColor(ActionFill) else when {
         LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xff111923)
-        LocalHomeGlass.current && LocalGlassBackground.current.dark -> Ink
-        LocalHomeGlass.current -> ActionNavy
+        LocalHomeGlass.current -> LocalGlassBackground.current.actionLabel
         LocalDarkAppearance.current -> DarkOnSurface
         else -> OnFilled
     }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -76,10 +75,8 @@ private fun HabitWeekPicker(
         year = (year + step).coerceIn(1, 9999)
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp)
-                .threadGlassOverlay(24.dp, Paper),
-            shape = RoundedCornerShape(24.dp), color = overlayContainerColor(Tile), tonalElevation = 0.dp
+        ThreadOverlaySurface(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp), 24.dp
         ) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Column(
@@ -115,7 +112,7 @@ private fun HabitWeekPicker(
                                                 val hasActivity = monday in activeWeeks
                                                 Box(
                                                     Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                                        .background(if (isSelected) ActionFill else Color.Transparent)
+                                                        .calendarSelection(isSelected)
                                                         .semantics {
                                                             selected = isSelected
                                                             contentDescription = if (hasActivity) "Week $week, $pageYear, has activity" else "Week $week, $pageYear"
@@ -146,7 +143,9 @@ private fun HabitWeekPicker(
                     horizontalArrangement = Arrangement.End
                 ) {
                     HapticTextButton(onClick = dismiss) { Text("CANCEL", color = Muted, fontFamily = SecondaryFontFamily) }
-                    HapticTextButton(onClick = { confirm(selectedWeek) }) { Text("DONE", color = Accent, fontFamily = SecondaryFontFamily) }
+                    HapticTextButton(primary = true, onClick = { confirm(selectedWeek) }) {
+                        Text("DONE", color = if (LocalHomeGlass.current) ActionLabel else Accent, fontFamily = SecondaryFontFamily)
+                    }
                 }
             }
         }

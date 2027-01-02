@@ -304,7 +304,7 @@ internal fun FixedDayTimeline(
                 }
             },
             confirmButton = {
-                TextButton(enabled = name.isNotBlank() && !saving, onClick = {
+                ThreadTextButton(primary = true, enabled = name.isNotBlank() && !saving, onClick = {
                     saving = true
                     onCreate(name.trim(), range, emoji, priority) { saved ->
                         saving = false
@@ -313,7 +313,7 @@ internal fun FixedDayTimeline(
                     }
                 }) { Text("Add task") }
             },
-            dismissButton = { TextButton(enabled = !saving, onClick = { editing = false }) { Text("Back to selection") } }
+            dismissButton = { ThreadTextButton(enabled = !saving, onClick = { editing = false }) { Text("Back to selection") } }
         )
     }
 }
@@ -420,9 +420,8 @@ private fun CalendarSelection(
             .background(Accent.copy(alpha = 0.22f), CalendarBlockShape)
             .border(2.dp, Accent, CalendarBlockShape))
         if (preview) {
-            Surface(
-                Modifier.align(Alignment.TopStart).padding(start = 4.dp),
-                shape = CalendarBlockShape, color = Tile
+            ThreadOverlaySurface(
+                Modifier.align(Alignment.TopStart).padding(start = 4.dp), radius = HomeControlRadius
             ) {
                 Text("${rangeLabel(range)}  ${title.orEmpty()}", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     color = Ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

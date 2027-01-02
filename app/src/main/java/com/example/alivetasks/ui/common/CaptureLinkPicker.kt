@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,9 +82,14 @@ internal fun CaptureLinkButton(type: CaptureLink, selected: Boolean, enabled: Bo
 internal fun CaptureToolbarIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean
 ) {
-    val selectedFill = Accent.copy(alpha = .14f)
+    val glass = LocalHomeGlass.current
+    val selectedFill = Accent.copy(alpha = if (glass) .22f else .14f)
+    // The selected fill and the glass below it must share the exact same bounds and corners.
+    val face = if (glass) Modifier.fillMaxSize() else Modifier.size(32.dp)
+    val shape = if (glass) GlassIconShape else RoundedCornerShape(HomeControlRadius)
     Box(
-        Modifier.size(32.dp).background(if (selected) selectedFill else Color.Transparent, RoundedCornerShape(HomeControlRadius)),
+        face.background(if (selected) selectedFill else Color.Transparent, shape)
+            .semantics { this.selected = selected },
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, label, tint = if (selected) supportingAccent(selectedFill.compositeOver(Paper)) else Muted,
@@ -300,13 +307,13 @@ internal fun QuickAddValue(
 ) {
     val fill = secondaryValueFill()
     val labelColor = if (enabled && fill != null) supportingAccent(fill) else Ink
-    ThreadGlassPanel(HomeControlRadius, solidFace = fill) {
+    ThreadGlassPanel(HomeControlRadius, tint = fill) {
         Row(
             Modifier,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                Modifier.heightIn(min = 32.dp)
+                Modifier.heightIn(min = ControlPillHeight)
                     .appHapticClickable(enabled = enabled, onClick = open)
                     .padding(horizontal = 7.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -317,7 +324,7 @@ internal fun QuickAddValue(
                 Text(label, color = labelColor, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
             }
             if (remove != null) {
-                HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp)) {
+                HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp), showGlassFace = false) {
                     Icon(ModernIcons.Close, removeLabel, tint = Muted, modifier = Modifier.size(14.dp))
                 }
             }

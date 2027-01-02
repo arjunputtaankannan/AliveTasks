@@ -136,6 +136,7 @@ internal fun LocalBackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
             dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
             confirmButton = {
                 HapticTextButton(
+                    primary = true,
                     enabled = passphrase.isNotBlank() && (restoring || (passphrase.length >= 12 && passphrase == confirmPassphrase)),
                     onClick = {
                         val password = passphrase

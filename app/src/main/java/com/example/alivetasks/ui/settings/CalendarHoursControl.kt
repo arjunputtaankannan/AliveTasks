@@ -63,16 +63,12 @@ internal fun CalendarHoursSetting() {
                 }
             },
             confirm = {
-                Button(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(HomeControlRadius),
-                    modifier = if (valid) Modifier.builtInGlassButtonFace(HomeControlRadius) else Modifier,
-                    colors = ButtonDefaults.buttonColors(containerColor = glassAwareButtonContainerColor(ActionFill), contentColor = ActionLabel),
-                    enabled = valid, onClick = {
+                DialogConfirmButton("Save", enabled = valid) {
                     start = checkNotNull(first)
                     end = checkNotNull(last)
                     prefs.edit().putInt(CalendarStartHourKey, start).putInt(CalendarEndHourKey, end).apply()
                     editing = false
-                }) { Text("Save", color = if (valid) ActionLabel else Muted, fontFamily = PrimaryFontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                }
             }
         )
     }

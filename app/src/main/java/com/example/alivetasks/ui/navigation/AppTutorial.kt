@@ -5,8 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -358,11 +356,11 @@ private fun BoxScope.TutorialOverlay(
                 }
             }
         }
-        Surface(
+        ThreadOverlaySurface(
             Modifier.align(if (placeAtTop) Alignment.TopCenter else Alignment.BottomCenter)
                 .safeDrawingPadding().padding(16.dp).widthIn(max = 480.dp).fillMaxWidth()
                 .semantics { paneTitle = "Tutorial" },
-            shape = RoundedCornerShape(18.dp), color = Paper, tonalElevation = 4.dp, shadowElevation = 8.dp
+            radius = 18.dp, color = Paper, tonalElevation = 4.dp, shadowElevation = 8.dp
         ) {
             if (waitingForUnlock) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -390,7 +388,9 @@ private fun BoxScope.TutorialOverlay(
                         if (index > 0) HapticTextButton(onClick = previous) { Text("Back", color = Ink) }
                         Spacer(Modifier.weight(1f))
                         if (canPractice) HapticTextButton(onClick = practice) { Text("Try it", color = Ink) }
-                        HapticTextButton(onClick = next) { Text(if (index + 1 == total) "Done" else "Next", color = Ink) }
+                        HapticTextButton(primary = true, onClick = next) {
+                            Text(if (index + 1 == total) "Done" else "Next", color = if (LocalHomeGlass.current) ActionLabel else Ink)
+                        }
                     }
                 }
             }
@@ -403,6 +403,6 @@ internal fun TutorialPracticeActions(title: String, completionLabel: String, bac
     Row(verticalAlignment = Alignment.CenterVertically) {
         Caption(title, Modifier.weight(1f))
         HapticTextButton(onClick = back) { Text("Back to guide", color = Ink) }
-        HapticTextButton(onClick = done) { Text(completionLabel, color = Ink) }
+        HapticTextButton(primary = true, onClick = done) { Text(completionLabel, color = if (LocalHomeGlass.current) ActionLabel else Ink) }
     }
 }

@@ -250,8 +250,8 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
             },
             confirmButton = {
                 if (snapshots.isEmpty()) {
-                    HapticTextButton(onClick = { files = null; action = BackupAction.Backup }) {
-                        Icon(ModernIcons.EncryptedBackup, null, tint = Ink, modifier = Modifier.size(16.dp))
+                    HapticTextButton(primary = true, onClick = { files = null; action = BackupAction.Backup }) {
+                        Icon(ModernIcons.EncryptedBackup, null, tint = if (LocalHomeGlass.current) ActionLabel else Ink, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Create backup")
                     }
@@ -324,7 +324,7 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
 private fun VaultBackupDailySwitch(checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
     SettingsItemRow("Daily automatic backup", ModernIcons.RoundedRepeat,
         description = "Runs when Android allows background work and a network is available.") {
-        androidx.compose.material3.Switch(checked, change, enabled = enabled, colors = appSwitchColors())
+        ThreadSwitch(checked, change, enabled = enabled)
     }
 }
 

@@ -102,8 +102,8 @@ internal fun FActionButton(
 ) {
     val emphasized = primary && enabled
     Surface(
-        modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .builtInGlassButtonFace(HomeControlRadius, emphasized = emphasized)
+        modifier.height(StandardTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
+            .glassButtonFace(HomeControlRadius, emphasized = emphasized)
             .appHapticClickable(enabled = enabled, onClick = action),
         color = glassAwareButtonContainerColor(if (emphasized) ActionFill else Tile),
         shape = RoundedCornerShape(HomeControlRadius)
@@ -121,7 +121,18 @@ internal fun FActionButton(
 
 @Composable
 internal fun DialogConfirmButton(label: String, enabled: Boolean = true, icon: ImageVector? = null, action: () -> Unit) {
-    FActionButton(label, Modifier.widthIn(min = 88.dp), icon = icon, enabled = enabled, action = action)
+    HapticTextButton(onClick = action, enabled = enabled, primary = true) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(label)
+    }
+}
+
+@Composable
+internal fun DialogCancelButton(dismiss: () -> Unit) {
+    HapticTextButton(onClick = dismiss) { Text("Cancel") }
 }
 
 @Composable
@@ -134,10 +145,12 @@ internal fun DetailOptionsMenu(
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(enabled = enabled, role = Role.Button, onClickLabel = label) { expanded = true },
             contentAlignment = Alignment.Center) {
-            if (compact) {
-                Icon(ModernIcons.CompactMore, null, tint = Muted, modifier = Modifier.size(22.dp))
-            } else {
-                Text("•••", color = Muted, fontSize = 18.sp)
+            GlassIconFace(enabled) {
+                if (compact) {
+                    Icon(ModernIcons.CompactMore, null, tint = Muted, modifier = Modifier.size(22.dp))
+                } else {
+                    Text("•••", color = Muted, fontSize = 18.sp)
+                }
             }
         }
         ThreadDropdownMenu(expanded, { expanded = false }, containerColor = Paper, radius = 16.dp) {
@@ -253,7 +266,9 @@ internal fun ReminderClearButton(
             .appHapticClickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = iconAlignment
     ) {
-        Icon(ModernIcons.CircledClose, label, tint = Muted, modifier = Modifier.size(iconSize))
+        GlassIconFace {
+            Icon(ModernIcons.CircledClose, label, tint = Muted, modifier = Modifier.size(iconSize))
+        }
     }
 }
 

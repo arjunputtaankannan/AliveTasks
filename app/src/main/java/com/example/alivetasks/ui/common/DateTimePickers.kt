@@ -122,10 +122,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                 onDismissRequest = { request = null },
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).threadGlassOverlay(24.dp, Paper),
-                    shape = RoundedCornerShape(24.dp), color = overlayContainerColor(Tile), tonalElevation = 0.dp
-                ) {
+                ThreadOverlaySurface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), 24.dp) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
                             Text(if (rangeEnabled) "SELECT DATE RANGE" else "SELECT DATE",
@@ -181,11 +178,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             val inRange = date != null && date > rangeStart && date < rangeEnd
                                             Box(
                                                 Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                                    .background(when {
-                                                        isSelected -> ActionFill
-                                                        inRange -> ActionFill.copy(alpha = .18f)
-                                                        else -> Color.Transparent
-                                                    })
+                                                    .calendarSelection(isSelected, inRange)
                                                     .then(if (date != null) Modifier.appHapticClickable {
                                                         pickDay(date)
                                                     } else Modifier),
@@ -266,8 +259,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     row.forEach { (label, date) ->
                                         val activeQuickChoice = selectedDate == date
                                         Box(
-                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
-                                                .glassAwareButtonBackground(16.dp, if (activeQuickChoice) ActionFill else Tile, emphasized = activeQuickChoice)
+                                            Modifier.weight(1f).height(CompactButtonHeight).clip(RoundedCornerShape(HomeControlRadius))
+                                                .glassAwareButtonBackground(HomeControlRadius, if (activeQuickChoice) ActionFill else Tile, emphasized = activeQuickChoice)
                                                 .appHapticClickable {
                                                     pickDay(date)
                                                     visibleMonth = YearMonth.from(date)
@@ -294,11 +287,17 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             HapticTextButton(onClick = { request = null }) {
                                 Text("CANCEL", color = Muted, fontFamily = SecondaryFontFamily)
                             }
-                            HapticTextButton(enabled = canConfirm, onClick = {
+                            HapticTextButton(primary = true, enabled = canConfirm, onClick = {
                                 request = null
                                 if (active.onRangePicked != null) active.onRangePicked(rangeStart, rangeEnd)
                                 else active.onPicked(parsedEntry ?: selectedDate)
-                            }) { Text("DONE", color = if (canConfirm) Accent else Muted.copy(alpha = .55f), fontFamily = SecondaryFontFamily) }
+                            }) {
+                                Text("DONE", color = when {
+                                    !canConfirm -> Muted.copy(alpha = .55f)
+                                    LocalHomeGlass.current -> ActionLabel
+                                    else -> Accent
+                                }, fontFamily = SecondaryFontFamily)
+                            }
                         }
                     }
                 }
@@ -363,9 +362,9 @@ internal fun ScheduleTimePicker(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) { Text("Set time") }
+            ThreadTextButton(primary = true, onClick = { onConfirm(LocalTime.of(picker.hour, picker.minute)) }) { Text("Set time") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { ThreadTextButton(onClick = onDismiss) { Text("Cancel") } },
         containerColor = Tile,
         titleContentColor = Ink,
         textContentColor = Muted,
@@ -386,11 +385,11 @@ internal fun ScheduleRangeCalendar(
     val dayDescription = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
-        IconButton(onClick = { changeMonth(-1) }) {
+        ThreadIconButton(onClick = { changeMonth(-1) }) {
             Icon(ModernIcons.ChevronLeft, "Previous month", tint = Ink)
         }
         Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), color = Ink)
-        IconButton(onClick = { changeMonth(1) }) {
+        ThreadIconButton(onClick = { changeMonth(1) }) {
             Icon(ModernIcons.ChevronRight, "Next month", tint = Ink)
         }
     }
@@ -418,10 +417,7 @@ internal fun ScheduleRangeCalendar(
                     contentDescription = day.format(dayDescription)
                     selected = inRange
                 }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(28.dp).background(
-                    if (endpoint) ActionFill else if (inRange) ActionFill.copy(alpha = .18f) else Color.Transparent,
-                    CircleShape
-                ), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).calendarSelection(endpoint, inRange), contentAlignment = Alignment.Center) {
                     Text(day.dayOfMonth.toString(), color = when {
                         !enabled -> Muted.copy(alpha = .45f)
                         endpoint -> ActionLabel
@@ -431,4 +427,11 @@ internal fun ScheduleRangeCalendar(
             }
         }
     }
+}
+
+@Composable
+internal fun Modifier.calendarSelection(selected: Boolean, inRange: Boolean = false): Modifier = when {
+    selected -> glassAwareButtonBackground(22.dp, ActionFill, CircleShape)
+    inRange -> background(ActionFill.copy(alpha = .18f), CircleShape)
+    else -> this
 }

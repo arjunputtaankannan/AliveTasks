@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.vault.*
-import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import android.app.KeyguardManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
@@ -97,23 +96,13 @@ class VaultAutofillActivity : ComponentActivity() {
                 val opacity by settings.wallpaperOpacity.collectAsState()
                 val wallpaper by settings.homeWallpaper.collectAsState()
                 val image = rememberWallpaper(wallpaper.takeIf { glass })
-                val dark = if (glass) useDarkGlass(image, opacity, wallpaper != null || preset.dark)
-                    else LocalDarkAppearance.current
                 val overlayFinish by settings.overlayGlassFinish.collectAsState()
                 val overlayOpacity by settings.overlayWallpaperOpacity.collectAsState()
-                val placement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
-                CompositionLocalProvider(
-                    LocalHomeGlass provides glass, LocalGlassBackground provides preset,
-                    LocalGlassFinish provides finishLevel, LocalDarkAppearance provides dark,
-                    LocalGlassWallpaper provides image, LocalWallpaperOpacity provides opacity,
-                    LocalGlassWallpaperSelected provides (glass && wallpaper != null),
-                    LocalWallpaperPlacement provides placement,
-                    LocalOverlayGlassFinish provides overlayFinish,
-                    LocalOverlayWallpaperOpacity provides overlayOpacity,
-                    LocalOverlayFrostedWallpaper provides rememberFrostedWallpaper(
-                        image.takeIf { overlayOpacity > 0f }, overlayFinish
-                    ),
-                    LocalFrostedWallpaper provides rememberFrostedWallpaper(image, finishLevel)
+                GlassAppearance(
+                    enabled = glass, background = preset,
+                    wallpaper = image, wallpaperSelected = wallpaper != null,
+                    finish = finishLevel, opacity = opacity,
+                    overlayFinish = overlayFinish, overlayOpacity = overlayOpacity
                 ) {
                     ThreadTheme({}) {
                         Box(Modifier.fillMaxSize().dayHomeBackground(), contentAlignment = Alignment.TopCenter) {
@@ -125,7 +114,7 @@ class VaultAutofillActivity : ComponentActivity() {
                                         onDismissRequest = ::finish,
                                         title = { Text("App signature changed") },
                                         text = { Text("Alive Secrets blocked autofill for ${target.packageName}.") },
-                                        confirmButton = { TextButton(onClick = ::finish) { Text("Close") } }
+                                        confirmButton = { ThreadTextButton(onClick = ::finish) { Text("Close") } }
                                     )
                                 } else AutofillPicker(target, ::finish) { values ->
                                     if (signingIdentity(target.packageName) != identity) {
@@ -259,7 +248,7 @@ class VaultAutofillActivity : ComponentActivity() {
                         pin = ""
                         unlock(entered)
                     }
-                    if (androidEnabled) TextButton(onClick = ::verifyAndroid, enabled = !busy,
+                    if (androidEnabled) ThreadTextButton(onClick = ::verifyAndroid, enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Icon(Icons.Outlined.Fingerprint, null)
                         Spacer(Modifier.width(8.dp))
@@ -277,7 +266,7 @@ class VaultAutofillActivity : ComponentActivity() {
 private fun PickerHeader(title: String, target: FillTarget, back: () -> Unit, nested: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        IconButton(onClick = back, modifier = Modifier.size(48.dp).dayHomeGlass(16.dp, Tile)) {
+        ThreadIconButton(onClick = back) {
             if (nested) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
             else Icon(ModernIcons.Close, "Cancel autofill")
         }
@@ -292,11 +281,17 @@ private fun PickerHeader(title: String, target: FillTarget, back: () -> Unit, ne
 @Composable
 private fun PrimaryAction(label: String, enabled: Boolean, click: () -> Unit) {
     val background = if (enabled) ActionFill else Tile.copy(alpha = 1f)
-    val labelColor = if (background.luminance() > 0.179f) Color.Black else Color.White
+    val labelColor = when {
+        enabled -> ActionLabel
+        LocalHomeGlass.current -> Muted
+        background.luminance() > 0.179f -> Color.Black
+        else -> Color.White
+    }
+    val container = glassAwareButtonContainerColor(background)
     Button(onClick = click, enabled = enabled, shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = background, contentColor = labelColor,
-            disabledContainerColor = background, disabledContentColor = labelColor),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = labelColor,
+            disabledContainerColor = container, disabledContentColor = labelColor),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).glassButtonFace(16.dp, emphasized = enabled)) {
         Text(label, color = labelColor, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -431,7 +426,7 @@ private fun ColumnScope.FillMapping(
             fill(assignments.mapValues { (_, index) -> selected.fields[index].value })
         }
     } else {
-        TextButton(onClick = { assignments = assignments - activeRole; choosing = null },
+        ThreadTextButton(onClick = { assignments = assignments - activeRole; choosing = null },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Leave empty") }
     }
 }

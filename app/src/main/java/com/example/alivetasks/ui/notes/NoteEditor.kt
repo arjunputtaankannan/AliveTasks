@@ -148,12 +148,12 @@ private fun VaultPinDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = pin.length >= 4 && !busy, onClick = {
+            ThreadTextButton(primary = true, enabled = pin.length >= 4 && !busy, onClick = {
                 if (setup && pin != confirm) error = "The PINs don’t match."
                 else submit(pin) { error = it }
             }) { Text(if (busy) "Working…" else if (setup) "Set PIN" else label) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } }
+        dismissButton = { ThreadTextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } }
     )
 }
 

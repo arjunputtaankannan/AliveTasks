@@ -221,7 +221,7 @@ internal fun LazyListScope.HomeScreen(
             val toolbarPadding = if (selectedDay == today) 4.dp else 8.dp
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
                 val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
-                val toolbarHeight = 38.dp
+                val toolbarHeight = if (LocalHomeGlass.current) GlassControlHeight else 38.dp
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (showMoveToToday) {
                         Box(
@@ -234,7 +234,8 @@ internal fun LazyListScope.HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Box(Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                .heightIn(min = toolbarHeight).padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center) {
                                 Text("Move to today", color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                             }
                         }

@@ -307,7 +307,7 @@ internal fun SavedViewNameDialog(dismiss: () -> Unit, save: (String) -> Unit) {
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
         confirmButton = {
-            HapticTextButton(onClick = ::confirm, enabled = name.isNotBlank()) { Text("Save") }
+            HapticTextButton(primary = true, onClick = ::confirm, enabled = name.isNotBlank()) { Text("Save") }
         }
     )
 }
@@ -320,8 +320,10 @@ internal fun CollectionSortButton(
     Box(modifier.sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(role = Role.Button) { open() },
         contentAlignment = Alignment.Center) {
-        ThreadGlassPanel(HomeControlRadius) {
-            Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+        if (compact && LocalHomeGlass.current) {
+            GlassIconFace { Icon(icon, label, tint = Ink, modifier = Modifier.size(20.dp)) }
+        } else ThreadGlassPanel(HomeControlRadius) {
+            Row(Modifier.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(icon, if (compact) label else null, tint = Ink, modifier = Modifier.size(if (compact) 20.dp else 16.dp))

@@ -152,14 +152,12 @@ private fun ColorPickerPage(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         ThemedBackButton("← BACK", dismiss)
-                        ThreadGlassPanel(HomeControlRadius) {
-                            ThreadIconCompact(
-                                if (grid) "Switch to list view" else "Switch to grid view",
-                                if (grid) ModernIcons.ListView else ModernIcons.GridView
-                            ) {
-                                grid = !grid
-                                preferences.edit().putBoolean("grid", grid).apply()
-                            }
+                        ThreadIconCompact(
+                            if (grid) "Switch to list view" else "Switch to grid view",
+                            if (grid) ModernIcons.ListView else ModernIcons.GridView
+                        ) {
+                            grid = !grid
+                            preferences.edit().putBoolean("grid", grid).apply()
                         }
                     }
                     DayThreadHeading(title)
@@ -231,7 +229,8 @@ private fun ColorPickerToggle(options: List<String>, selected: String, choose: (
             val active = option == selected
             val shape = RoundedCornerShape(HomeControlRadius)
             val haptic = rememberAppHapticFeedback()
-            Box(Modifier.heightIn(min = 48.dp).clip(shape).background(if (active) ActionFill else Tile)
+            Box(Modifier.heightIn(min = 48.dp).clip(shape)
+                .glassAwareButtonBackground(HomeControlRadius, if (active) ActionFill else Tile, shape, emphasized = active)
                 .selectable(active, role = Role.Tab, onClick = { haptic(); choose(option) })
                 .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                 Text(option, color = if (active) ActionLabel else Ink, fontFamily = PrimaryFontFamily)
@@ -344,7 +343,7 @@ private fun CustomColorDialog(initial: String?, dismiss: () -> Unit, choose: (St
             }
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
-        confirmButton = { HapticTextButton(enabled = exactColor != null,
+        confirmButton = { HapticTextButton(primary = true, enabled = exactColor != null,
             onClick = { exactColor?.let { choose(it.rgbHex()) } }) { Text("Use color") } })
 }
 

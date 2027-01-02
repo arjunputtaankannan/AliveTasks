@@ -19,6 +19,7 @@ import com.example.alivetasks.ui.profile.ProfileQrActions
 import com.example.alivetasks.data.profile.LocalProfile
 import com.example.alivetasks.data.profile.profileQrPayload
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +66,7 @@ internal fun StandardPageTitle(backLabel: String, back: () -> Unit, title: Strin
 
 @Composable
 internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
-    Surface(modifier, color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
+    ThreadGlassPanel(HomeControlRadius, modifier) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -85,24 +87,26 @@ internal fun LibraryTabs(
     icons: Map<String, ImageVector> = emptyMap(), unavailable: Set<String> = emptySet(),
     choose: (String) -> Unit
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grouped) 8.dp else 4.dp)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(if (grouped) 8.dp else 4.dp)) {
         values.forEach { value ->
             val shape = RoundedCornerShape(HomeControlRadius)
+            val current = value == selected
             Box(
-                Modifier.weight(1f).height(if (grouped) 48.dp else 40.dp)
-                    .clip(shape).appHapticClickable { choose(value) },
+                Modifier.weight(1f).height(if (grouped) StandardTouchTarget else CompactButtonHeight)
+                    .clip(shape).semantics { this.selected = current }
+                    .appHapticClickable(role = Role.Tab) { choose(value) },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(40.dp)
-                        .then(if (grouped && value != selected) Modifier else Modifier.glassAwareButtonBackground(
-                            HomeControlRadius, if (value == selected) ActionFill else Tile, shape, emphasized = value == selected
-                        )),
+                    Modifier.fillMaxWidth().height(CompactButtonHeight)
+                        .glassAwareButtonBackground(
+                            HomeControlRadius, if (current) ActionFill else Tile, shape, emphasized = current
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     val color = when {
                         value in unavailable -> Muted.copy(alpha = .65f)
-                        value == selected -> ActionLabel
+                        current -> ActionLabel
                         else -> Ink
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -117,15 +121,7 @@ internal fun LibraryTabs(
 
 @Composable
 internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
-    Surface(
-        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .builtInGlassButtonFace(HomeControlRadius).appHapticClickable(onClick = action),
-        color = glassAwareButtonContainerColor(ActionFill), shape = RoundedCornerShape(HomeControlRadius)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(label, color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
-        }
-    }
+    FActionButton(label, modifier.fillMaxWidth(), action = action)
 }
 
 internal val PageHorizontalInset = 26.dp
@@ -150,7 +146,7 @@ internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) 
         contentAlignment = Alignment.Center
     ) {
         Row(
-            Modifier.heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight)
+            Modifier.heightIn(min = if (LocalHomeGlass.current) GlassControlHeight else LibraryButtonHeight)
                 .clip(shape).dayHomeGlass(radius, Tile, balanceReflection = true)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -232,7 +228,9 @@ internal fun LibraryDrawerContent(
                             Box(Modifier.size(StandardTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
                                 .appHapticClickable(enabled = interactive, role = Role.Button, onClick = openQr),
                                 contentAlignment = Alignment.Center) {
-                                Icon(ModernIcons.ProfileQr, "View profile QR code", tint = Ink, modifier = Modifier.size(22.dp))
+                                GlassIconFace(interactive) {
+                                    Icon(ModernIcons.ProfileQr, "View profile QR code", tint = Ink, modifier = Modifier.size(22.dp))
+                                }
                             }
                         }
                     }

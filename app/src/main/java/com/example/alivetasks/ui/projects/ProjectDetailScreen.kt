@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,13 +130,11 @@ internal fun ProjectDetailScreen(
     }, footer = {
         if (archived) DetailEditAction("Restore project", icon = ModernIcons.Restore, edit = ::toggleArchive)
         else {
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FActionButton("Add task", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedTasks) { visit("Create project task/${project.id}") }
-                FActionButton("Add note", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedNote) { visit("Create project note/${project.id}") }
-            }
-            FActionButton("Add milestone", Modifier.fillMaxWidth().padding(top = 8.dp), primary = false, icon = ModernIcons.MilestonePin) {
-                adding = true
-            }
+            ProjectAddActions(
+                addTask = { visit("Create project task/${project.id}") },
+                addNote = { visit("Create project note/${project.id}") },
+                addMilestone = { adding = true }
+            )
             DetailEditAction("Edit project") { editing = true }
         }
     }, clipScrollContentToSafeArea = true) {
@@ -231,6 +230,21 @@ internal fun ProjectDetailScreen(
         }
     }
     if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project, existingMilestones = steps)
+}
+
+@Composable
+internal fun ProjectAddActions(addTask: () -> Unit, addNote: () -> Unit, addMilestone: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        val showIcons = maxWidth >= 320.dp * LocalDensity.current.fontScale
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FActionButton("Add task", Modifier.weight(1f), primary = false,
+                icon = if (showIcons) ModernIcons.RoundedTasks else null, action = addTask)
+            FActionButton("Add note", Modifier.weight(1f), primary = false,
+                icon = if (showIcons) ModernIcons.RoundedNote else null, action = addNote)
+            FActionButton("Add milestone", Modifier.weight(1.4f), primary = false,
+                icon = if (showIcons) ModernIcons.MilestonePin else null, action = addMilestone)
+        }
+    }
 }
 
 @Composable

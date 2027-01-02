@@ -235,8 +235,10 @@ internal fun RitualList(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted, fontSize = 22.sp,
-                                modifier = Modifier.semantics { contentDescription = if (checked) "Checked in" else "Not checked in" })
+                            GlassIconFace {
+                                Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted, fontSize = 22.sp,
+                                    modifier = Modifier.semantics { contentDescription = if (checked) "Checked in" else "Not checked in" })
+                            }
                         }
                     }
                 }
@@ -550,7 +552,9 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                                                     if (isToday) append(", today")
                                                     if (completed) append(", checked in")
                                                 }
-                                                Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(face)
+                                                Column(Modifier.weight(1f).fillMaxHeight().clip(shape)
+                                                    .then(if (selectedDay) Modifier.glassAwareButtonBackground(8.dp, face)
+                                                        else Modifier.dayHomeGlass(8.dp, face, faceTint = face.takeIf { completed }))
                                                     .then(if (isToday && !selectedDay) Modifier.border(1.dp, Accent, shape) else Modifier)
                                                     .semantics { this.selected = selectedDay; contentDescription = dayLabel }
                                                     .appHapticClickable(enabled = activePage && cell <= today,
@@ -679,12 +683,12 @@ internal fun RitualCheckInDialog(
         title = { Text("$action?", fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium) },
         text = { Text("$habitName · $formattedDate", fontFamily = PrimaryFontFamily) },
         confirmButton = {
-            Command(action, true) {
+            DialogConfirmButton(action) {
                 onConfirm()
                 onDismiss()
             }
         },
-        dismissButton = { Command("Cancel", action = onDismiss) }
+        dismissButton = { DialogCancelButton(onDismiss) }
     )
 }
 

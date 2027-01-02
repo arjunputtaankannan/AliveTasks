@@ -74,7 +74,7 @@ internal fun ListScheduleButton(
     ) {
         ThreadGlassPanel(HomeControlRadius) {
             Row(
-                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                Modifier.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -170,16 +170,16 @@ internal fun ListScheduleButton(
                         color = RailRed
                     )
                     if (from != null || until != null) {
-                        TextButton(onClick = { start = null; end = null }) { Text("Set as Anytime") }
+                        ThreadTextButton(onClick = { start = null; end = null }) { Text("Set as Anytime") }
                     }
                     }
                 }
             },
-            confirmButton = { TextButton(enabled = valid, onClick = {
+            confirmButton = { ThreadTextButton(primary = true, enabled = valid, onClick = {
                 onSave(date, endDate, from, until, repeat)
                 editing = false
             }) { Text("Done") } },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
+            dismissButton = { ThreadTextButton(onClick = { editing = false }) { Text("Cancel") } },
             containerColor = Tile,
             tonalElevation = 0.dp
         )

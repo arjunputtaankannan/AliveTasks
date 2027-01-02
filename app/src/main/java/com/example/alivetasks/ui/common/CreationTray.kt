@@ -52,8 +52,10 @@ internal fun CreationTray(state: SheetState, dismiss: () -> Unit, growToStatusBa
         modifier = if (growToStatusBar) Modifier.statusBarsPadding() else Modifier,
         shape = trayShape,
         containerColor = if (glass) Color.Transparent else Paper, contentColor = Ink) {
-        Column(Modifier.fillMaxWidth().threadGlassOverlay(radius, Paper, trayShape).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
-            content = content)
+        GlassOverlayContent {
+            Column(Modifier.fillMaxWidth().threadGlassOverlay(radius, Paper, trayShape).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
+                content = content)
+        }
     }
 }
 
@@ -433,8 +435,8 @@ internal fun CaptureDiscardDialog(item: String, keepEditing: () -> Unit, discard
 
 @Composable
 internal fun CaptureSave(enabled: Boolean, label: String = "Save", action: () -> Unit) {
-    HapticTextButton(enabled = enabled, onClick = action) {
-        Text(label, color = if (enabled) Accent else Muted, fontFamily = PrimaryFontFamily)
+    HapticTextButton(primary = true, enabled = enabled, onClick = action) {
+        Text(label, color = if (!enabled) Muted else if (LocalHomeGlass.current) ActionLabel else Accent, fontFamily = PrimaryFontFamily)
     }
 }
 
@@ -446,7 +448,9 @@ internal fun CaptureSaveIcon(enabled: Boolean, label: String, ready: Boolean = t
             .appHapticClickable(enabled = enabled, role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center
     ) {
-        Icon(ModernIcons.Save, label, tint = if (enabled && ready) PrimaryControlTint else Muted,
-            modifier = Modifier.size(24.dp))
+        GlassIconFace(enabled && ready) {
+            Icon(ModernIcons.Save, label, tint = if (enabled && ready) PrimaryControlTint else Muted,
+                modifier = Modifier.size(24.dp))
+        }
     }
 }

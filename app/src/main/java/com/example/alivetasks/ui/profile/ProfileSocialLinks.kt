@@ -75,7 +75,7 @@ internal fun ProfileSocialLinks(
                 HapticTextButton(onClick = { editing = null }) { Text("Cancel", color = Muted, fontFamily = PrimaryFontFamily) }
             },
             confirmButton = {
-                HapticTextButton(onClick = saveLink@{
+                HapticTextButton(primary = true, onClick = saveLink@{
                     val address = profileSocialUrl(url)
                     if (label.isBlank() || address == null) {
                         error = if (label.isBlank()) "Enter a label for the link." else "Enter a valid web address."
@@ -84,7 +84,7 @@ internal fun ProfileSocialLinks(
                     val link = ProfileSocialLink(id, label.trim(), address)
                     onChange(if (existing) links.map { if (it.id == id) link else it } else links + link)
                     editing = null
-                }) { Text("Done", color = Ink, fontFamily = PrimaryFontFamily) }
+                }) { Text("Done", color = if (LocalHomeGlass.current) ActionLabel else Ink, fontFamily = PrimaryFontFamily) }
             }
         )
     }

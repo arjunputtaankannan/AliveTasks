@@ -1,11 +1,15 @@
 package com.example.alivetasks.ui.settings
 
+import com.example.alivetasks.ui.common.ThreadTextButton
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +23,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.alivetasks.data.backup.CloudBackupStore
-import com.example.alivetasks.ui.common.FActionButton
 import com.example.alivetasks.ui.common.Ink
 import com.example.alivetasks.ui.common.ThreadAlertDialog
 import com.example.alivetasks.ui.icons.ModernIcons
@@ -70,14 +73,18 @@ internal fun DailyBackupReminder(eligible: Boolean, openBackupSettings: () -> Un
             text = { Text("Save an encrypted copy of your AliveTasks data to Google Drive or OneDrive each day.") },
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FActionButton("Set up backup", Modifier.fillMaxWidth(), icon = ModernIcons.EncryptedBackup) {
+                    ThreadTextButton(primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
                         remindLater()
                         openBackupSettings()
+                    }) {
+                        Icon(ModernIcons.EncryptedBackup, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Set up backup")
                     }
-                    TextButton(onClick = ::remindLater, modifier = Modifier.fillMaxWidth()) {
+                    ThreadTextButton(onClick = ::remindLater, modifier = Modifier.fillMaxWidth()) {
                         Text("Remind me later", color = Ink)
                     }
-                    TextButton(
+                    ThreadTextButton(
                         onClick = {
                             preferences.edit().putBoolean("dismissed", true).apply()
                             visible = false

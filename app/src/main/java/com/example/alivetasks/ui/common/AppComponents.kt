@@ -242,7 +242,7 @@ internal fun ThemedBackButton(
             .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Box(background.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+        Box(background.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center) {
             Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
         }
@@ -265,7 +265,7 @@ internal fun DayThreadHeading(
 internal fun Command(label: String, primary: Boolean = false, icon: ImageVector? = null, action: () -> Unit) {
     Surface(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius))
-            .builtInGlassButtonFace(HomeControlRadius, emphasized = primary)
+            .glassButtonFace(HomeControlRadius, emphasized = primary)
             .appHapticClickable(role = Role.Button, onClick = action),
         color = glassAwareButtonContainerColor(if (primary) ActionFill else Tile),
         shape = RoundedCornerShape(HomeControlRadius)
@@ -771,7 +771,7 @@ internal fun DayProgress(done: Int, total: Int) {
 @Composable
 internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
     Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = action), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp))
+        GlassIconFace { Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -782,7 +782,7 @@ internal fun ThreadIconCompact(label: String, icon: ImageVector, action: () -> U
             .appHapticClickable(role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(18.dp))
+        GlassIconFace { Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(18.dp)) }
     }
 }
 
@@ -794,9 +794,13 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
         val shape = RoundedCornerShape(14.dp)
         val label = message.visuals.actionLabel
         val action: (@Composable () -> Unit)? = label?.let {
-            { HapticTextButton(onClick = message::performAction) {
-                Text(it, color = Accent, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold)
-            } }
+            {
+                GlassOverlayContent {
+                    HapticTextButton(onClick = message::performAction) {
+                        Text(it, color = Accent, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
         val surface = if (LocalHomeGlass.current) Modifier.threadGlassOverlay(14.dp, Tile)
             else Modifier.border(1.dp, FBorder, shape)
@@ -889,8 +893,8 @@ internal fun TaskCheckboxMark(
 ) {
     Box(
         modifier.size(size)
-            .background(if (checked) ActionFill else Color.Transparent, shape)
-            .then(if (checked) Modifier else Modifier.border(0.5.dp, Muted, shape)),
+            .then(if (checked) Modifier.background(ActionFill, shape)
+                else Modifier.border(0.5.dp, Muted, shape)),
         contentAlignment = Alignment.Center
     ) {
         androidx.compose.animation.AnimatedVisibility(
@@ -925,9 +929,11 @@ internal fun TaskFocusButton(iconOnly: Boolean, label: String = "Focus", focus: 
             .appHapticClickable(role = Role.Button, onClick = focus),
         contentAlignment = Alignment.Center
     ) {
-        ThreadGlassPanel(radius) {
+        if (iconOnly && LocalHomeGlass.current) {
+            GlassIconFace { TaskFocusPlayIcon(Modifier.semantics { contentDescription = label }) }
+        } else ThreadGlassPanel(radius) {
             Row(
-                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                Modifier.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -967,15 +973,15 @@ internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: (
         contentAlignment = Alignment.Center
     ) {
         if (primary) {
-            Text(
-                label, Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
-                    .padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
-                color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 11.sp
-            )
+            Box(Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
+                .heightIn(min = ControlPillHeight).padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
+                contentAlignment = Alignment.Center) {
+                Text(label, color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
+            }
         } else {
             ThreadGlassPanel(HomeControlRadius) {
                 Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
+                    Modifier.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

@@ -151,7 +151,8 @@ private fun WelcomeCarousel(theme: ThemePreference, chooseTheme: (ThemePreferenc
             }
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(HomeControlRadius))
-                    .background(ActionFill).appHapticClickable(role = Role.Button, onClick = getStarted),
+                    .glassAwareButtonBackground(HomeControlRadius, ActionFill)
+                    .appHapticClickable(role = Role.Button, onClick = getStarted),
                 contentAlignment = Alignment.Center
             ) {
                 Text("Get started", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

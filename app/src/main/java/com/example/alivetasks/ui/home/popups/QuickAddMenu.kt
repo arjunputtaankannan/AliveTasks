@@ -36,10 +36,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.IconButton
 import androidx.compose.ui.unit.lerp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -162,14 +160,9 @@ internal fun FloatingQuickAdd(
                 val width = lerp(HomePlusSize, panelWidth, progress)
                 val height = lerp(HomePlusSize, panelHeight.coerceAtMost(panelLimit), progress)
                 val radius = lerp(HomePlusCornerRadius, HomeControlRadius, progress)
-                val shape = RoundedCornerShape(radius)
-                val glass = LocalHomeGlass.current
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).size(width, height)
-                        .threadGlassOverlay(radius, Paper, shape),
-                    shape = shape,
-                    color = if (glass) Color.Transparent else Paper,
-                    shadowElevation = if (glass) 0.dp else 12.dp
+                ThreadOverlaySurface(
+                    modifier = Modifier.align(Alignment.BottomEnd).size(width, height),
+                    radius = radius, color = Paper, shadowElevation = 12.dp
                 ) {
                     if (expanded && progress > 0.55f) {
                         Column(Modifier.fillMaxSize().padding(panelPadding)) {
@@ -238,7 +231,7 @@ internal fun QuickSearchField(
     activate: () -> Unit
 ) {
     val shape = RoundedCornerShape(QuickSearchCornerRadius)
-    val field = Modifier.fillMaxWidth().height(HomePlusSize).clip(shape).background(Tile)
+    val field = Modifier.fillMaxWidth().height(HomePlusSize).clip(shape).dayHomeGlass(QuickSearchCornerRadius, Tile)
     if (active) {
         val focusRequester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
@@ -354,7 +347,7 @@ internal fun QuickAddRow(
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(QuickSearchCornerRadius))
-            .then(if (detail != null) Modifier.background(Tile) else Modifier)
+            .then(if (detail != null) Modifier.dayHomeGlass(QuickSearchCornerRadius, Tile) else Modifier)
             .then(if (onClick != null) Modifier.appHapticClickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -367,7 +360,7 @@ internal fun QuickAddRow(
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail != null) Text(detail, color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
         }
-        if (copy != null) IconButton(onClick = copy) {
+        if (copy != null) ThreadIconButton(onClick = copy) {
             Icon(ModernIcons.Copy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))
         }
     }

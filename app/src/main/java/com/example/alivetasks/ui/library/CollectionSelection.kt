@@ -107,44 +107,46 @@ internal fun CollectionSelectionBar(
     var menu by remember { mutableStateOf(false) }
     var archive by remember { mutableStateOf<Pair<CollectionBatchAction, Set<String>>?>(null) }
     val shape = RoundedCornerShape(HomeControlRadius)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).threadGlassOverlay(HomeControlRadius, Paper)
-            .then(if (LocalHomeGlass.current) Modifier else Modifier.background(Tile))
-            .padding(end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        HapticIconButton(onClick = selection::close, enabled = !selection.busy) {
-            androidx.compose.material3.Icon(ModernIcons.Close, "Exit selection", tint = Ink)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(if (selection.busy) "Updating…" else "$count selected", color = Ink,
-                fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        }
-        HapticTextButton(
-            enabled = available.isNotEmpty() && !selection.busy,
-            onClick = { selection.selectAllOrClear(available) }
+    GlassOverlayContent {
+        Row(
+            Modifier.fillMaxWidth().clip(shape).threadGlassOverlay(HomeControlRadius, Paper)
+                .then(if (LocalHomeGlass.current) Modifier else Modifier.background(Tile))
+                .padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (count > 0 && count == available.size) "Clear" else "Select all", color = Ink, fontSize = 11.sp)
-        }
-        Box {
-            HapticTextButton(
-                enabled = actions.isNotEmpty() && !selection.busy,
-                onClick = { menu = true }
-            ) {
-                Text("Actions", color = if (actions.isNotEmpty() && !selection.busy) Ink else Muted, fontSize = 11.sp)
-                androidx.compose.material3.Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(16.dp))
+            HapticIconButton(onClick = selection::close, enabled = !selection.busy) {
+                androidx.compose.material3.Icon(ModernIcons.Close, "Exit selection", tint = Ink)
             }
-            ThreadDropdownMenu(menu, { menu = false }, containerColor = Tile, radius = HomeControlRadius) {
-                actions.forEach { (action, ids) ->
-                    DropdownMenuItem(
-                        text = { Text("${action.label} (${ids.size})", color = Ink) },
-                        modifier = Modifier.clip(shape),
-                        onClick = {
-                            menu = false
-                            if (action in setOf(ArchiveTasks, ArchiveNotes, ArchiveProjects)) archive = action to ids
-                            else onAction(action, ids)
-                        }
-                    )
+            Column(Modifier.weight(1f)) {
+                Text(if (selection.busy) "Updating…" else "$count selected", color = Ink,
+                    fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            HapticTextButton(
+                enabled = available.isNotEmpty() && !selection.busy,
+                onClick = { selection.selectAllOrClear(available) }
+            ) {
+                Text(if (count > 0 && count == available.size) "Clear" else "Select all", color = Ink, fontSize = 11.sp)
+            }
+            Box {
+                HapticTextButton(
+                    enabled = actions.isNotEmpty() && !selection.busy,
+                    onClick = { menu = true }
+                ) {
+                    Text("Actions", color = if (actions.isNotEmpty() && !selection.busy) Ink else Muted, fontSize = 11.sp)
+                    androidx.compose.material3.Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(16.dp))
+                }
+                ThreadDropdownMenu(menu, { menu = false }, containerColor = Tile, radius = HomeControlRadius) {
+                    actions.forEach { (action, ids) ->
+                        DropdownMenuItem(
+                            text = { Text("${action.label} (${ids.size})", color = Ink) },
+                            modifier = Modifier.clip(shape),
+                            onClick = {
+                                menu = false
+                                if (action in setOf(ArchiveTasks, ArchiveNotes, ArchiveProjects)) archive = action to ids
+                                else onAction(action, ids)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -162,7 +164,7 @@ internal fun CollectionSelectionBar(
             onDismissRequest = { archive = null },
             dismissButton = { HapticTextButton(onClick = { archive = null }) { Text("Cancel") } },
             confirmButton = {
-                HapticTextButton(onClick = {
+                HapticTextButton(primary = true, onClick = {
                     archive = null
                     onAction(action, ids)
                 }) { Text("Archive") }

@@ -1,5 +1,7 @@
 package com.example.alivetasks.widget
 
+import com.example.alivetasks.ui.common.dayHomeGlass
+import com.example.alivetasks.ui.common.ThreadTextButton
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -7,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -141,7 +142,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                 when {
                     loadError -> {
                         Text("Couldn't load saved items.")
-                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                        ThreadTextButton(onClick = { retry++ }) { Text("Retry") }
                     }
                     entries == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     results.isEmpty() -> Text(if (query.isBlank()) "No saved items in this section." else "No matches. Try another search.")
@@ -160,7 +161,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                             val layoutDirection = LocalLayoutDirection.current
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp))
-                                    .background(Tile).clickable(enabled = !pinning) {
+                                    .dayHomeGlass(14.dp, Tile).clickable(enabled = !pinning) {
                                     val selectedType = type
                                     pinning = true
                                     try {

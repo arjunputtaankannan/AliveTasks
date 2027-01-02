@@ -281,7 +281,8 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
     }
     if (expanded) task.subtasks.forEach { subtask ->
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            HapticIconButton(enabled = canEdit, onClick = { vm.toggleSubtaskCompletion(task.id, subtask.id) }) {
+            HapticIconButton(enabled = canEdit, showGlassFace = false,
+                onClick = { vm.toggleSubtaskCompletion(task.id, subtask.id) }) {
                 TaskCheckboxMark(subtask.isDone, Modifier.semantics {
                     contentDescription = if (subtask.isDone) "Reopen ${subtask.title}" else "Complete ${subtask.title}"
                 })

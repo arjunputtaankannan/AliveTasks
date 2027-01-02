@@ -57,11 +57,7 @@ internal fun EmojiIconButton(
             BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
                 val gridHeight = minOf(280.dp, maxHeight * .55f)
                 Spacer(Modifier.matchParentSize().clickable { open = false })
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().threadGlassOverlay(0.dp, Paper),
-                    color = overlayContainerColor(Tile),
-                    contentColor = Ink
-                ) {
+                ThreadOverlaySurface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), 0.dp) {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Choose an icon", Modifier.weight(1f), fontFamily = PrimaryFontFamily)

@@ -89,7 +89,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Choose a task to move", Modifier.weight(1f), color = Ink,
                         style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { choosingMove = false }) { Text("Cancel") }
+                    ThreadTextButton(onClick = { choosingMove = false }) { Text("Cancel") }
                 }
                 BodyCaption("Reschedule a task or put it back in your Inbox.")
             } else {
@@ -197,7 +197,7 @@ internal fun EstimateMinutesDialog(
                 isError = invalid, supportingText = if (invalid) ({ Text("Enter a whole number from 1 to 9999.") }) else null)
         },
         confirmButton = {
-            HapticTextButton(enabled = minutes != null, onClick = { minutes?.let(apply) }) { Text("Apply") }
+            HapticTextButton(primary = true, enabled = minutes != null, onClick = { minutes?.let(apply) }) { Text("Apply") }
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } }
     )

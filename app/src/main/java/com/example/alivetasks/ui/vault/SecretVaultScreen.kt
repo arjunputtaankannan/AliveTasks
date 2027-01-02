@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.vault
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
@@ -21,8 +23,6 @@ import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
-import com.example.alivetasks.ui.theme.ActionNavy
-import com.example.alivetasks.ui.theme.LocalAppAppearance
 import android.os.CancellationSignal
 import android.net.Uri
 import android.os.PersistableBundle
@@ -43,7 +43,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -585,8 +584,10 @@ internal fun SecretVaultScreen(
     BackHandler { if (!busy) returnFromPage() }
     val contents = entries
     val vaultHome = contents != null && !unlockOptions
+    // The unlock screen covers the search results and uses the same page backdrop as the vault.
+    if (searchContent != null && !vaultHome && LocalHomeGlass.current) ThreadFullscreenOverlay {}
     val viewport = if (searchContent != null && vaultHome) Modifier else Modifier
-        .background(if (searchContent != null || !LocalHomeGlass.current) Paper else Color.Transparent)
+        .then(if (LocalHomeGlass.current) Modifier else Modifier.background(Paper))
         .vaultViewportPadding(
             compactWithKeyboard = vaultHome && !editing,
             addBottomPadding = !vaultHome || editing
@@ -706,7 +707,7 @@ internal fun SecretVaultScreen(
                                             BodyCaption(if (androidAvailable) "Use a supported face, fingerprint, or device screen lock."
                                                 else "Set a secure screen lock to enable Android unlock.")
                                         }
-                                        Switch(checked = androidEnabled, colors = appSwitchColors(), enabled = !busy && (androidAvailable || androidEnabled),
+                                        ThreadSwitch(checked = androidEnabled, enabled = !busy && (androidAvailable || androidEnabled),
                                             modifier = Modifier.semantics { contentDescription = "Android unlock" },
                                             onCheckedChange = { enable ->
                                                 if (enable) promptAndroid(VaultAuthAction.ENABLE_ANDROID)
@@ -724,7 +725,7 @@ internal fun SecretVaultScreen(
                                                     fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                                                 BodyCaption("Unlock once per app session. Alive Secrets locks when you leave the app or log out.")
                                             }
-                                            Switch(checked = keepUnlocked, colors = appSwitchColors(), enabled = !busy,
+                                            ThreadSwitch(checked = keepUnlocked, enabled = !busy,
                                                 modifier = Modifier.semantics { contentDescription = "Keep unlocked while the app is open" },
                                                 onCheckedChange = { enabled ->
                                                     keepUnlocked = enabled
@@ -766,12 +767,12 @@ internal fun SecretVaultScreen(
             }
         }
         if (secondsLeft > 0 && contents != null && !editing) {
-            Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), shape = RoundedCornerShape(16.dp),
+            ThreadOverlaySurface(Modifier.align(Alignment.TopCenter).padding(8.dp), radius = 16.dp,
                 color = Paper, shadowElevation = 4.dp) {
                 Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Idle · Locking in ${secondsLeft}s", Modifier.weight(1f)
                         .semantics { liveRegion = LiveRegionMode.Polite }, color = Ink)
-                    TextButton(onClick = ::active) { Text("Stay unlocked", color = Ink) }
+                    ThreadTextButton(onClick = ::active) { Text("Stay unlocked", color = Ink) }
                 }
             }
         }
@@ -806,7 +807,7 @@ internal fun SecretVaultScreen(
                         if (!excelAvailable) BodyCaption("These entries exceed Excel’s limits. Use Text to keep every value.")
                     }
                 },
-                confirmButton = { TextButton(onClick = { chooseExport = false }) { Text("Cancel") } }
+                confirmButton = { ThreadTextButton(onClick = { chooseExport = false }) { Text("Cancel") } }
             )
         } else if (exportVerification != null || backupVerification != null) {
             val cancel = {
@@ -828,9 +829,9 @@ internal fun SecretVaultScreen(
                         }
                     }
                 },
-                dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
+                dismissButton = { ThreadTextButton(onClick = cancel) { Text("Cancel") } },
                 confirmButton = {
-                    TextButton(onClick = ::verifyOperationPin, enabled = !busy && verificationPin.length >= 6) { Text("Continue") }
+                    ThreadTextButton(primary = true, onClick = ::verifyOperationPin, enabled = !busy && verificationPin.length >= 6) { Text("Continue") }
                 }
             )
         } else if (target != null) {
@@ -839,9 +840,9 @@ internal fun SecretVaultScreen(
                 onDismissRequest = { destination = null }, containerColor = Paper,
                 title = { Text("Save unencrypted ${format.label} file?", color = Ink) },
                 text = { BodyCaption("Write all ${values.size} entries to the location you chose? The exported file has no PIN protection. Your vault will stay unchanged.") },
-                dismissButton = { TextButton(onClick = { destination = null }) { Text("Cancel") } },
+                dismissButton = { ThreadTextButton(onClick = { destination = null }) { Text("Cancel") } },
                 confirmButton = {
-                    TextButton(onClick = {
+                    ThreadTextButton(onClick = {
                         destination = null
                         val total = values.size
                         val fields = values.sumOf { it.fields.size }
@@ -990,12 +991,12 @@ internal fun SecretVaultScreen(
         backupMessage?.let { message ->
             ThreadAlertDialog(onDismissRequest = { backupMessage = null }, containerColor = Paper,
                 title = { Text("Vault backup", color = Ink) }, text = { BodyCaption(message) },
-                confirmButton = { TextButton(onClick = { backupMessage = null }) { Text("Close") } })
+                confirmButton = { ThreadTextButton(onClick = { backupMessage = null }) { Text("Close") } })
         }
         exportMessage?.let { message ->
             ThreadAlertDialog(onDismissRequest = { exportMessage = null }, containerColor = Paper,
                 title = { Text("Vault export", color = Ink) }, text = { BodyCaption(message) },
-                confirmButton = { TextButton(onClick = { exportMessage = null }) { Text("Close") } })
+                confirmButton = { ThreadTextButton(onClick = { exportMessage = null }) { Text("Close") } })
         }
     }
 }
@@ -1087,9 +1088,9 @@ private fun VaultRestorePreview(
                 }
             }
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        dismissButton = { ThreadTextButton(onClick = dismiss) { Text("Cancel") } },
         confirmButton = {
-            TextButton(onClick = { confirm(replacePairs, replaceGroups) }) { Text("Restore") }
+            ThreadTextButton(primary = true, onClick = { confirm(replacePairs, replaceGroups) }) { Text("Restore") }
         }
     )
 }
@@ -1101,7 +1102,12 @@ private fun RestoreConflict(kind: String, current: String, saved: String, select
             Text("$kind · $current", color = Ink)
             if (saved != current) BodyCaption("In backup · $saved")
         }
-        Checkbox(checked = selected, onCheckedChange = change)
+        if (LocalHomeGlass.current) {
+            Box(Modifier.size(StandardTouchTarget).toggleable(selected, role = Role.Checkbox, onValueChange = change),
+                contentAlignment = Alignment.Center) {
+                TaskCheckboxMark(selected)
+            }
+        } else Checkbox(checked = selected, onCheckedChange = change)
     }
 }
 
@@ -1122,9 +1128,10 @@ private fun VaultBackupDialog(restoring: Boolean, activity: () -> Unit, dismiss:
                     singleLine = true, secret = true)
             }
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        dismissButton = { ThreadTextButton(onClick = dismiss) { Text("Cancel") } },
         confirmButton = {
-            TextButton(
+            ThreadTextButton(
+                primary = true,
                 enabled = if (restoring) passphrase.isNotBlank() else passphrase.length >= 12 &&
                     passphrase.isNotBlank() && passphrase == confirmation,
                 onClick = { submit(passphrase) }
@@ -1138,17 +1145,11 @@ internal fun VaultAction(
     label: String, filled: Boolean = false, enabled: Boolean = true,
     modifier: Modifier = Modifier, pinAction: Boolean = false, onClick: () -> Unit
 ) {
-    val navy = pinAction && LocalHomeGlass.current && LocalGlassWallpaperSelected.current &&
-        LocalAppAppearance.current.primaryColor == null
-    val background = when {
-        !filled || (!enabled && !pinAction) -> Tile
-        navy -> ActionNavy
-        else -> ActionFill
-    }
+    val emphasized = filled && (enabled || (pinAction && !LocalHomeGlass.current))
+    val background = if (emphasized) ActionFill else Tile
     val foreground = when {
-        !enabled && !pinAction -> Muted
-        navy -> Color.White
-        filled -> ActionLabel
+        !enabled && !emphasized -> Muted
+        emphasized -> ActionLabel
         else -> Ink
     }
     Box(
@@ -1183,9 +1184,13 @@ internal fun VaultIconAction(
         .semantics { contentDescription = label }
         .appHapticClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(34.dp).then(if (background) Modifier.background(Tile, RoundedCornerShape(10.dp)) else Modifier),
-            contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (enabled) Accent else Muted, modifier = Modifier.size(17.dp))
+        GlassIconFace(enabled) {
+            val face = if (background && !LocalHomeGlass.current) {
+                Modifier.size(34.dp).background(Tile, RoundedCornerShape(10.dp))
+            } else Modifier
+            Box(face, contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = if (enabled) Accent else Muted, modifier = Modifier.size(17.dp))
+            }
         }
     }
 }

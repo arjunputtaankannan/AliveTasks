@@ -248,7 +248,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("TYPE")
                 LibraryTabs(modes.values.toList(), reminderName(mode),
-                    grouped = useBuiltInGlassButtons,
+                    grouped = LocalHomeGlass.current,
                     icons = modes.entries.associate { (key, label) -> label to reminderModeIcon(key) }) { selected ->
                     mode = modes.entries.first { it.value == selected }.key
                 }
@@ -259,7 +259,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
                 }
                 if (repeats.size > 1) {
                     Caption("WHEN")
-                    LibraryTabs(repeats, selectedRepeat, icons = mapOf(
+                    LibraryTabs(repeats, selectedRepeat, grouped = LocalHomeGlass.current, icons = mapOf(
                         "Once" to ModernIcons.RoundedCalendar,
                         "Daily" to ModernIcons.RoundedRepeat,
                         "Before start" to ModernIcons.Clock
@@ -314,7 +314,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
                 }
             }
         },
-        dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel", color = Muted) } },
+        dismissButton = { DialogCancelButton(dismiss) },
         confirmButton = {
             DialogConfirmButton("Done", enabled = valid) {
                 if (draft.next(System.currentTimeMillis(), task.dueStartDate, task.dueEndDate, startTime = task.startTime) != null) apply(draft)
@@ -366,7 +366,7 @@ private fun ReminderSchedulePicker(
                 }
             }
         },
-        dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
+        dismissButton = { DialogCancelButton(dismiss) },
         confirmButton = {
             DialogConfirmButton("Done", enabled = dateEnabled(from) && dateEnabled(through)) {
                 apply(from, through, time)
@@ -403,22 +403,19 @@ private fun ReminderOffsetPicker(offset: Long, startAt: Long?, now: Long, dismis
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (presets.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        presets.forEach { preset ->
-                            FActionButton(offsetLabel(preset), Modifier.weight(1f), primary = minutes == preset) {
-                                choose(preset)
-                            }
-                        }
+                    val options = presets.associateBy(::offsetLabel)
+                    LibraryTabs(options.keys.toList(), minutes?.let(::offsetLabel).orEmpty(), grouped = LocalHomeGlass.current) {
+                        choose(options.getValue(it))
                     }
                 }
-                LibraryTabs(offsetUnits.keys.toList(), unit) { unit = it }
+                LibraryTabs(offsetUnits.keys.toList(), unit, grouped = LocalHomeGlass.current) { unit = it }
                 OutlinedTextField(amount, { amount = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(),
                     label = { Text(unit) }, singleLine = true, shape = RoundedCornerShape(HomeControlRadius),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 if (minutes != null) ReminderOffsetFeedback(startAt, minutes, now, ::choose)
             }
         },
-        dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
+        dismissButton = { DialogCancelButton(dismiss) },
         confirmButton = {
             DialogConfirmButton("Done", enabled = valid) {
                 if (minutes != null && startAt != null && startAt - minutes * 60_000 > System.currentTimeMillis()) {

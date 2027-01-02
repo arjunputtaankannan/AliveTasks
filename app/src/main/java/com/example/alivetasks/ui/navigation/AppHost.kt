@@ -236,7 +236,6 @@ internal fun AppHost(
     val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
     val image = rememberWallpaper(wallpaper)
     val glassUsesDarkAppearance = glassTheme && useDarkGlass(image, opacity, fallbackDark = wallpaper != null || glassBackground.dark)
-    val pageDarkAppearance = if (glassTheme) glassUsesDarkAppearance else systemDarkAppearance
     if (glassTheme) {
         val view = androidx.compose.ui.platform.LocalView.current
         val window = (context as android.app.Activity).window
@@ -591,27 +590,18 @@ internal fun AppHost(
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
-    val wallpaperPlacement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
     CompositionLocalProvider(
         LocalHiddenVaultEntry provides (if (!showVaultInLibrary && destination != ThreadDestination.SECRET_VAULT) {
             { visit("Secret vault") }
         } else null),
         LocalHomeFocusProject provides focusProjectState,
-        LocalCompactHome provides (compactHome && destination == ThreadDestination.HOME),
-        LocalHomeGlass provides glassTheme,
-        LocalGlassWallpaper provides image,
-        LocalGlassWallpaperSelected provides (wallpaper != null),
-        LocalWallpaperPlacement provides wallpaperPlacement,
-        LocalWallpaperOpacity provides opacity,
-        LocalGlassBackground provides glassBackground,
-        LocalGlassFinish provides glassFinish,
-        LocalOverlayGlassFinish provides overlayGlassFinish,
-        LocalOverlayWallpaperOpacity provides overlayWallpaperOpacity,
-        LocalOverlayFrostedWallpaper provides rememberFrostedWallpaper(
-            image.takeIf { glassTheme && overlayWallpaperOpacity > 0f }, overlayGlassFinish
-        ),
-        LocalFrostedWallpaper provides rememberFrostedWallpaper(if (glassTheme) image else null, glassFinish),
-        com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
+        LocalCompactHome provides (compactHome && destination == ThreadDestination.HOME)
+    ) {
+    GlassAppearance(
+        enabled = glassTheme, background = glassBackground,
+        wallpaper = image, wallpaperSelected = wallpaper != null,
+        finish = glassFinish, opacity = opacity,
+        overlayFinish = overlayGlassFinish, overlayOpacity = overlayWallpaperOpacity
     ) {
     ThreadTheme(feedback = showFeedback) {
         if (showProfileIntro && !welcomeStarted) {
@@ -1060,6 +1050,7 @@ internal fun AppHost(
                                     ) {
                                         Row(
                                             Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
+                                                .heightIn(min = ControlPillHeight)
                                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1479,14 +1470,16 @@ internal fun AppHost(
                 back = { unlockingHomeSearch = false },
                 searchContent = { vaultSearch ->
                     if (homeQuickSearch) QuickMenu(vaultSearch)
-                    else LazyColumn(
-                        Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding(),
-                        contentPadding = PaddingValues(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            ThemedBackButton("← HOME SEARCH", { unlockingHomeSearch = false })
-                            FullSearch(vaultSearch)
+                    else ThreadFullscreenOverlay {
+                        LazyColumn(
+                            Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+                            contentPadding = PaddingValues(24.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item {
+                                ThemedBackButton("← HOME SEARCH", { unlockingHomeSearch = false })
+                                FullSearch(vaultSearch)
+                            }
                         }
                     }
                 }
@@ -1664,7 +1657,7 @@ internal fun AppHost(
                 title = { Text("Replace Essential?") },
                 text = { Text("An Essential task is already assigned for this date. Replacing it moves the previous task to Should Do.") },
                 confirmButton = {
-                    HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(true) }) { Text("Replace") }
+                    HapticTextButton(primary = true, onClick = { mainViewModel.resolveEssentialReplacement(true) }) { Text("Replace") }
                 },
                 dismissButton = {
                     HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(false) }) { Text("Cancel") }
@@ -1678,7 +1671,7 @@ internal fun AppHost(
                 title = { Text("Edit past check-in?") },
                 text = { Text("Change ${habit.name} for ${selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}?") },
                 confirmButton = {
-                    HapticTextButton(onClick = {
+                    HapticTextButton(primary = true, onClick = {
                         val revised = plan.reviseHistory(habit, selectedDay)
                         mainViewModel.updateHabit(revised)
                         habitAwaitingHistoryConfirmation = null
@@ -1693,7 +1686,7 @@ internal fun AppHost(
                 title = { Text(share.title.orEmpty().ifBlank { "Save shared text?" }) },
                 text = { Text(share.text) },
                 confirmButton = {
-                    HapticTextButton(onClick = {
+                    HapticTextButton(primary = true, onClick = {
                         mainViewModel.createNote(share.title.orEmpty().ifBlank { "Shared note" }, share.text)
                         shareAwaitingConfirmation = null
                     }) { Text("Save as note") }
@@ -1701,6 +1694,7 @@ internal fun AppHost(
                 dismissButton = { HapticTextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
             )
         }
+    }
     }
     }
 }

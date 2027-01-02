@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -46,8 +47,8 @@ internal fun ProjectMilestoneTrail(
 ) {
     if (milestones.isEmpty()) return
     val next = milestones.indexOfFirst { it.completedAt == null }
-    val connector = Muted.copy(alpha = .56f)
-    val completedColor = supportingAccent(Tile)
+    val completedColor = readableAccent(ActionFill, Tile.compositeOver(Paper), minimumContrast = 3f)
+    val connector = completedColor.copy(alpha = .45f)
     DetailCard(topPadding = 0.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(ModernIcons.MilestonePin, null, Modifier.size(16.dp), tint = Muted)
@@ -88,6 +89,7 @@ internal fun ProjectMilestoneTrail(
                                 Spacer(Modifier.weight(1f).height(2.dp).background(outgoing))
                             }
                             HapticIconButton(
+                                showGlassFace = false,
                                 enabled = enabled && (done || upcoming),
                                 modifier = Modifier.size(48.dp).semantics {
                                     contentDescription = milestone.actionLabel(index, next)
@@ -137,8 +139,8 @@ internal fun MilestoneRailEntry(
     val step = steps[index]
     val done = step.completedAt != null
     val upcoming = index == next
-    val active = supportingAccent()
-    val idle = IdleRail
+    val active = readableAccent(ActionFill, Paper, minimumContrast = 3f)
+    val idle = active.copy(alpha = .45f)
     val previousDone = steps.getOrNull(index - 1)?.completedAt != null
     val status = when {
         done -> "COMPLETE"
@@ -173,7 +175,7 @@ internal fun MilestoneRailEntry(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caption("STEP ${index + 1}  ·  $status", Modifier.weight(1f),
-                    color = if (upcoming) active else Muted)
+                    color = if (upcoming) readableAccent(active, Paper) else Muted)
                 schedule()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,32 @@ import androidx.compose.ui.window.PopupProperties
 internal fun overlayContainerColor(base: Color) = if (LocalHomeGlass.current) Color.Transparent else base
 
 @Composable
+internal fun GlassOverlayContent(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalInGlassOverlay provides true, content = content)
+}
+
+@Composable
+internal fun ThreadOverlaySurface(
+    modifier: Modifier,
+    radius: Dp,
+    color: Color = Tile,
+    shadowElevation: Dp = 0.dp,
+    tonalElevation: Dp = 0.dp,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier.threadGlassOverlay(radius, Paper),
+        shape = RoundedCornerShape(radius),
+        color = overlayContainerColor(color),
+        contentColor = Ink,
+        shadowElevation = if (LocalHomeGlass.current) 0.dp else shadowElevation,
+        tonalElevation = if (LocalHomeGlass.current) 0.dp else tonalElevation
+    ) {
+        GlassOverlayContent(content)
+    }
+}
+
+@Composable
 internal fun ThreadAlertDialog(
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,
@@ -40,12 +67,14 @@ internal fun ThreadAlertDialog(
     textContentColor: Color = Muted,
     tonalElevation: Dp = 0.dp
 ) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
-        title = title, text = text, modifier = Modifier.threadGlassOverlay(radius, Paper),
-        shape = RoundedCornerShape(radius), containerColor = overlayContainerColor(containerColor),
-        titleContentColor = titleContentColor, textContentColor = textContentColor, tonalElevation = tonalElevation
-    )
+    GlassOverlayContent {
+        AlertDialog(
+            onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
+            title = title, text = text, modifier = Modifier.threadGlassOverlay(radius, Paper),
+            shape = RoundedCornerShape(radius), containerColor = overlayContainerColor(containerColor),
+            titleContentColor = titleContentColor, textContentColor = textContentColor, tonalElevation = tonalElevation
+        )
+    }
 }
 
 @Composable
@@ -60,16 +89,18 @@ internal fun ThreadDropdownMenu(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
-    DropdownMenu(
-        expanded = expanded, onDismissRequest = onDismissRequest,
-        modifier = modifier.threadGlassOverlay(radius, Paper),
-        offset = offset,
-        shape = RoundedCornerShape(radius), properties = properties,
-        containerColor = overlayContainerColor(containerColor),
-        tonalElevation = 0.dp,
-        shadowElevation = if (glass) 0.dp else MenuDefaults.ShadowElevation,
-        content = content
-    )
+    GlassOverlayContent {
+        DropdownMenu(
+            expanded = expanded, onDismissRequest = onDismissRequest,
+            modifier = modifier.threadGlassOverlay(radius, Paper),
+            offset = offset,
+            shape = RoundedCornerShape(radius), properties = properties,
+            containerColor = overlayContainerColor(containerColor),
+            tonalElevation = 0.dp,
+            shadowElevation = if (glass) 0.dp else MenuDefaults.ShadowElevation,
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -79,7 +110,7 @@ internal fun ThreadFullscreenOverlay(popup: Boolean = false, content: @Composabl
     val background = if (glassPopup) Modifier.threadGlassOverlay(0.dp, Paper) else Modifier.dayHomeBackground()
     Box(Modifier.fillMaxSize().then(background)) {
         if (glass && !glassPopup) HomeWallpaper(LocalGlassWallpaper.current, glassHome = true)
-        content()
+        CompositionLocalProvider(LocalInGlassOverlay provides popup, content = content)
     }
 }
 
@@ -91,7 +122,7 @@ internal fun SettingsDialog(
     content: @Composable () -> Unit
 ) {
     val cancel: @Composable () -> Unit = {
-        TextButton(onClick = onDismiss) { Text("Cancel", color = Accent) }
+        ThreadTextButton(onClick = onDismiss) { Text("Cancel", color = Accent) }
     }
     ThreadAlertDialog(
         onDismissRequest = onDismiss,
@@ -138,12 +169,7 @@ internal fun AboveCaptureMenu(
         properties = PopupProperties(focusable = false)
     ) {
         val radius = 12.dp
-        Surface(
-            modifier = Modifier.threadGlassOverlay(radius, Paper),
-            shape = RoundedCornerShape(radius),
-            color = overlayContainerColor(Tile),
-            shadowElevation = if (LocalHomeGlass.current) 0.dp else 4.dp
-        ) {
+        ThreadOverlaySurface(Modifier, radius, shadowElevation = 4.dp) {
             Column(modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
         }
     }

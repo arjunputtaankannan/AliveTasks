@@ -1,5 +1,10 @@
 package com.example.alivetasks.widget
 
+import com.example.alivetasks.ui.common.LocalHomeGlass
+import com.example.alivetasks.ui.common.ActionLabel
+import com.example.alivetasks.ui.common.glassButtonFace
+import com.example.alivetasks.ui.common.glassAwareButtonContainerColor
+import com.example.alivetasks.ui.common.ThreadTextButton
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Bitmap
@@ -268,20 +273,30 @@ private fun AppearancePicker(
             }
         }
         val chipColors = FilterChipDefaults.filterChipColors(
-            containerColor = Tile,
+            containerColor = glassAwareButtonContainerColor(Tile),
             labelColor = Ink,
-            selectedContainerColor = Accent.copy(alpha = 0.17f),
-            selectedLabelColor = Accent,
+            selectedContainerColor = glassAwareButtonContainerColor(Accent.copy(alpha = .17f)),
+            selectedLabelColor = if (LocalHomeGlass.current) ActionLabel else Accent
         )
+        @Composable
+        fun AppearanceChip(label: String, option: PinnedWidgetAppearance, active: Boolean) {
+            val shape = RoundedCornerShape(8.dp)
+            FilterChip(
+                selected = active, onClick = { onSelect(option) }, label = { Text(label) },
+                modifier = Modifier.glassButtonFace(8.dp, shape, emphasized = active),
+                border = if (LocalHomeGlass.current) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = active),
+                colors = chipColors, shape = shape
+            )
+        }
         FlowRow(
             Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PinnedWidgetAppearance.baseStyles.forEach { option ->
-                FilterChip(selected == option, { onSelect(option) }, label = { Text(option.label) }, colors = chipColors)
+                AppearanceChip(option.label, option, selected == option)
             }
-            FilterChip(selected.isGlass && !whiteShade, { onSelect(PinnedWidgetAppearance.GLASS_NATURAL) }, label = { Text("Glass") }, colors = chipColors)
-            FilterChip(whiteShade, { onSelect(PinnedWidgetAppearance.WHITE_GLASS) }, label = { Text("White glass") }, colors = chipColors)
+            AppearanceChip("Glass", PinnedWidgetAppearance.GLASS_NATURAL, selected.isGlass && !whiteShade)
+            AppearanceChip("White glass", PinnedWidgetAppearance.WHITE_GLASS, whiteShade)
         }
         if (selected.isGlass) {
             val finishes = PinnedWidgetAppearance.glassStyles
@@ -296,7 +311,7 @@ private fun AppearancePicker(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     for (index in finishes.indices) {
                         val finish = finishes[index]
-                        TextButton(
+                        ThreadTextButton(
                             onClick = { onGlassPositionChange(index.toFloat()) },
                             contentPadding = PaddingValues(horizontal = 6.dp),
                         ) {

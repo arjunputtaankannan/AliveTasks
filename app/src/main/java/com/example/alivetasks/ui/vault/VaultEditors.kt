@@ -20,7 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -43,7 +43,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.crypto.*
@@ -51,14 +50,15 @@ import com.example.alivetasks.data.crypto.*
 @Composable
 private fun VaultPickerTile(
     label: String,
-    fill: Color,
     active: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
     // Keep the visible square inset from the full touch target on all four sides.
-    val outline = Muted.copy(alpha = .3f)
+    val glass = LocalHomeGlass.current
+    val radius = if (glass) GlassIconRadius else 14.dp
+    val outline = if (active) Ink.copy(alpha = .55f) else Muted.copy(alpha = .3f)
     Box(
         Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
             .semantics { contentDescription = label; selected = active }
@@ -66,17 +66,9 @@ private fun VaultPickerTile(
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.size(40.dp).drawBehind {
-                val radius = size.minDimension * .35f
-                drawRoundRect(outline, cornerRadius = CornerRadius(radius))
-                val inset = 1.dp.toPx()
-                drawRoundRect(
-                    fill,
-                    topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                    size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
-                    cornerRadius = CornerRadius(radius - inset)
-                )
-            },
+            Modifier.size(if (glass) GlassControlHeight else 40.dp)
+                .glassAwareButtonBackground(radius, if (active) ActionFill else Tile, emphasized = active)
+                .then(if (glass) Modifier else Modifier.border(1.dp, outline, RoundedCornerShape(radius))),
             contentAlignment = Alignment.Center
         ) { content() }
     }
@@ -205,11 +197,11 @@ internal fun ConfirmSecretGroupDeletion(
             Text("$message No pairs will be deleted. You can’t undo deleting the group.", color = Ink)
         },
         confirmButton = {
-            TextButton(enabled = !busy, onClick = delete) {
+            ThreadTextButton(enabled = !busy, onClick = delete) {
                 Text("Delete group", color = RailRed)
             }
         },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", color = Ink) } }
+        dismissButton = { ThreadTextButton(onClick = dismiss) { Text("Cancel", color = Ink) } }
     )
 }
 
@@ -291,7 +283,7 @@ internal fun ColumnScope.PairEditor(
         FlowRow {
             SecretKind.entries.forEach { kind ->
                 val active = kind == pair.kind
-                VaultPickerTile(kind.label, if (active) ActionFill else Tile, active, !busy, onClick = {
+                VaultPickerTile(kind.label, active, !busy, onClick = {
                     val login = kind in listOf(SecretKind.LOGIN, SecretKind.EMAIL, SecretKind.WEBSITE)
                     val fields = if (!exists && pair.fields.all { it.value.isEmpty() }) {
                         pair.fields.map { field ->

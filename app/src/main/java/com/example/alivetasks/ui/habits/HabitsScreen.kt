@@ -157,7 +157,8 @@ internal fun RitualWeekCard(
                 val editable = date <= today && editableDates
                 val shape = RoundedCornerShape(HomeControlRadius)
                 Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
-                    .background(if (checked) checkedColor.copy(alpha = .16f) else Paper.copy(alpha = .65f))
+                    .dayHomeGlass(HomeControlRadius, if (checked) checkedColor.copy(alpha = .16f) else Paper.copy(alpha = .65f),
+                        faceTint = if (checked) checkedColor.copy(alpha = .16f) else null)
                     .then(if (isToday) Modifier.border(1.dp, Accent, shape) else Modifier)
                     .appHapticClickable(enabled = editable,
                         onClickLabel = "${habit.name}, $date, ${if (checked) "checked in" else "no check-in"}") {

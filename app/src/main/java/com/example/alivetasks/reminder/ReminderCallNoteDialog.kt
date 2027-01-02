@@ -158,7 +158,7 @@ internal fun ReminderCallNoteDialog(
         },
         dismissButton = { HapticTextButton(enabled = !saving, onClick = dismiss) { Text("Cancel") } },
         confirmButton = {
-            HapticTextButton(enabled = draft.isNotBlank() && !listening && !saving, onClick = {
+            HapticTextButton(primary = true, enabled = draft.isNotBlank() && !listening && !saving, onClick = {
                 saving = true
                 message = null
                 val text = draft.trim()

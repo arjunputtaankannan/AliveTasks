@@ -420,7 +420,7 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
             }
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
-        confirmButton = { HapticTextButton(onClick = { add(); save(names) }) { Text("Done") } }
+        confirmButton = { HapticTextButton(primary = true, onClick = { add(); save(names) }) { Text("Done") } }
     )
 }
 

@@ -83,17 +83,18 @@ internal fun FocusDeck(
                 )
             },
             confirmButton = {
-                TextButton(
+                ThreadTextButton(
+                    primary = true,
                     enabled = validMinutes != null,
                     shape = FocusControlShape,
                     onClick = rememberAppHapticAction {
                         validMinutes?.let { minutes = it }
                         custom = null
                     }
-                ) { Text("Apply", color = if (validMinutes != null) Ink else Muted) }
+                ) { Text("Apply", color = if (validMinutes == null) Muted else if (LocalHomeGlass.current) ActionLabel else Ink) }
             },
             dismissButton = {
-                TextButton(shape = FocusControlShape, onClick = rememberAppHapticAction { custom = null }) {
+                ThreadTextButton(shape = FocusControlShape, onClick = rememberAppHapticAction { custom = null }) {
                     Text("Cancel", color = Ink)
                 }
             },
@@ -242,7 +243,7 @@ internal fun FocusTimeReviewDialog(review: FocusTimeReview, dismiss: () -> Unit,
             }
         },
         confirmButton = {
-            TextButton(enabled = minutes != null, onClick = rememberAppHapticAction {
+            ThreadTextButton(primary = true, enabled = minutes != null, onClick = rememberAppHapticAction {
                 minutes?.let { save(if (it == recordedMinutes) review.measured else it * 60_000L) }
             }) { Text("Record time") }
         },
@@ -263,15 +264,15 @@ private fun FocusText(
 @Composable
 private fun FocusPrimary(label: String, icon: ImageVector, action: () -> Unit) {
     Surface(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(FocusControlShape)
-            .builtInGlassButtonFace(FocusControlRadius, FocusControlShape)
+        Modifier.fillMaxWidth().heightIn(min = StandardTouchTarget).clip(FocusControlShape)
+            .glassButtonFace(FocusControlRadius, FocusControlShape)
             .appHapticClickable(role = Role.Button, onClick = action),
         color = glassAwareButtonContainerColor(ActionFill), shape = FocusControlShape
     ) {
         Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(icon, null, tint = ActionLabel, modifier = Modifier.size(16.dp))
-                FocusText(label, 14, ActionLabel, FontWeight.SemiBold)
+                FocusText(label, 13, ActionLabel, FontWeight.SemiBold)
             }
         }
     }
@@ -287,7 +288,7 @@ private fun FocusSecondary(
 ) {
     ThreadGlassPanel(
         FocusControlRadius,
-        modifier = modifier.heightIn(min = 48.dp).clip(FocusControlShape)
+        modifier = modifier.heightIn(min = StandardTouchTarget).clip(FocusControlShape)
             .appHapticClickable(role = Role.Button, onClick = action)
     ) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -445,11 +446,10 @@ private fun FocusPresets(selected: String, choose: (String) -> Unit) {
         listOf("Light", "Steady", "Deep").forEach { label ->
             val isSelected = selected == label
             val energyColor = focusEnergyColor(label)
-            val usePresetTint = useBuiltInGlassButtons
-            val selectedTint = if (usePresetTint) ActionLabel else OnFilled
+            val selectedTint = if (LocalHomeGlass.current) ActionLabel else OnFilled
             Surface(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(FocusControlShape)
-                    .builtInGlassButtonFace(FocusControlRadius, FocusControlShape, emphasized = isSelected)
+                    .glassButtonFace(FocusControlRadius, FocusControlShape, emphasized = isSelected)
                     .semantics { this.selected = isSelected }
                     .appHapticClickable(role = Role.Button) { choose(label) },
                 color = glassAwareButtonContainerColor(if (isSelected) energyColor else Tile), shape = FocusControlShape

@@ -164,19 +164,19 @@ internal fun NoteBlocks(
             },
             confirmButton = {
                 when {
-                    issue.offlineAddress != null -> HapticTextButton(onClick = {
+                    issue.offlineAddress != null -> HapticTextButton(primary = true, onClick = {
                         linkProblem = null
                         openLink(issue.offlineAddress, block)
                     }) { Text("Try again") }
-                    repair -> TextButton(enabled = normalized != null, onClick = {
+                    repair -> ThreadTextButton(primary = true, enabled = normalized != null, onClick = {
                         if (block != null && normalized != null) replaceTarget.invoke(block, normalized)
                         linkProblem = null
                     }) { Text("Update link") }
-                    issue.invalid && onEdit != null -> TextButton(onClick = { linkProblem = null; onEdit() }) { Text("Edit note") }
-                    else -> TextButton(onClick = { linkProblem = null }) { Text("Close") }
+                    issue.invalid && onEdit != null -> ThreadTextButton(primary = true, onClick = { linkProblem = null; onEdit() }) { Text("Edit note") }
+                    else -> ThreadTextButton(onClick = { linkProblem = null }) { Text("Close") }
                 }
             },
-            dismissButton = { TextButton(onClick = { linkProblem = null }) { Text("Cancel") } }
+            dismissButton = { ThreadTextButton(onClick = { linkProblem = null }) { Text("Cancel") } }
         )
     }
 }

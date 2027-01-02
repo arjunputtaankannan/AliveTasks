@@ -15,9 +15,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.R
-import com.example.alivetasks.ui.common.ThreadAlertDialog
-import com.example.alivetasks.ui.common.ThreadTheme
 import com.example.alivetasks.data.repository.SettingsRepository
+import com.example.alivetasks.ui.common.LocalHomeGlass
+import com.example.alivetasks.ui.common.ThreadAlertDialog
+import com.example.alivetasks.ui.common.ThreadTextButton
+import com.example.alivetasks.ui.common.ThreadTheme
+import com.example.alivetasks.ui.common.trackWallpaperPlacement
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -36,6 +39,8 @@ class CreateCaptureShortcutActivity : ComponentActivity() {
                 val dailyRitualsEnabled by settingsRepository.dailyRitualsEnabled.collectAsState()
                 var error by remember { mutableStateOf(false) }
                 ThreadTheme({}) {
+                    // This translucent activity has no page image to supply the popup's wallpaper coordinates.
+                    if (LocalHomeGlass.current) Spacer(Modifier.fillMaxSize().trackWallpaperPlacement())
                     ThreadAlertDialog(
                         onDismissRequest = ::finish,
                         title = { Text(stringResource(R.string.widget_quick_add)) },
@@ -72,7 +77,7 @@ class CreateCaptureShortcutActivity : ComponentActivity() {
                                     color = MaterialTheme.colorScheme.error)
                             }
                         },
-                        confirmButton = { TextButton(onClick = ::finish) { Text("Cancel") } }
+                        confirmButton = { ThreadTextButton(onClick = ::finish) { Text("Cancel") } }
                     )
                 }
             }

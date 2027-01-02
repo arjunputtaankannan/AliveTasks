@@ -13,7 +13,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -66,7 +65,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
         load == ImageLoad.PermissionDenied -> "Image access denied"
         else -> "Image unavailable"
     }
-    Surface(
+    ThreadGlassPanel(10.dp,
         modifier = Modifier.fillMaxWidth().appHapticClickable(
             enabled = webAddress != null || load != ImageLoad.Loading,
             onClickLabel = description,
@@ -77,8 +76,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
                 loaded != null -> showViewer = true
                 else -> showMissing = true
             }
-        },
-        color = Tile, shape = RoundedCornerShape(10.dp)
+        }
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (webAddress == null && load == ImageLoad.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -111,11 +109,11 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
             Text(reason + if (onReplace != null) " Choose Replace image to select it again or attach another file." else " Close this message to return to the note.")
         },
         confirmButton = {
-            if (onReplace == null) TextButton(onClick = { showMissing = false }) { Text("Close") }
-            else TextButton(onClick = { showMissing = false; onReplace() }) { Text("Replace image") }
+            if (onReplace == null) ThreadTextButton(onClick = { showMissing = false }) { Text("Close") }
+            else ThreadTextButton(primary = true, onClick = { showMissing = false; onReplace() }) { Text("Replace image") }
         },
         dismissButton = if (onReplace == null) null else {
-            { TextButton(onClick = { showMissing = false }) { Text("Cancel") } }
+            { ThreadTextButton(onClick = { showMissing = false }) { Text("Cancel") } }
         }
     )
 }
@@ -151,7 +149,7 @@ private fun NoteImageViewer(label: String, image: ImageBitmap, close: () -> Unit
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.weight(1f), color = Ink)
-                    TextButton(onClick = close) { Text("Close image") }
+                    ThreadTextButton(onClick = close) { Text("Close image") }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().transformable(gestures),
                     contentAlignment = Alignment.Center) {

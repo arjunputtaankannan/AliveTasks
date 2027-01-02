@@ -846,10 +846,10 @@ internal fun VaultBrowser(
         ThreadAlertDialog(onDismissRequest = { purge = null }, containerColor = Paper,
             title = { Text("Delete permanently?", color = Ink) },
             text = { BodyCaption("You won’t be able to restore “${p.name}”.") },
-            confirmButton = { TextButton(enabled = !busy, onClick = {
+            confirmButton = { ThreadTextButton(enabled = !busy, onClick = {
                 persist(data.copy(pairs = data.pairs.filterNot { it.id == p.id })) { purge = null; expanded = null }
             }) { Text("Delete permanently", color = RailRed) } },
-            dismissButton = { TextButton(onClick = { purge = null }) { Text("Cancel", color = Ink) } })
+            dismissButton = { ThreadTextButton(onClick = { purge = null }) { Text("Cancel", color = Ink) } })
     }
 }
 
@@ -874,13 +874,13 @@ internal fun VaultSwitch(
 ) {
     if (icon != null) {
         SettingsItemRow(label, icon, description = description) {
-            Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
+            ThreadSwitch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
         }
     } else {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontFamily = PrimaryFontFamily)
-            Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
+            ThreadSwitch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
         }
     }
 }
@@ -1045,7 +1045,7 @@ private fun VaultHeart(pinned: Boolean, pulsing: Boolean, busy: Boolean, favorit
             scale.animateTo(1f, androidx.compose.animation.core.tween(160))
         } else scale.snapTo(1f)
     }
-    IconButton(onClick = favorite, enabled = !busy && !pulsing) {
+    ThreadIconButton(onClick = favorite, enabled = !busy && !pulsing) {
         Icon(if (liked) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
             if (liked) "Remove favorite" else "Favorite", Modifier.size(20.dp)
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
@@ -1151,8 +1151,8 @@ internal fun SecretCard(
             if (bin) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val days = 30 - (System.currentTimeMillis() - p.deletedAt) / 86_400_000L
                 Text(if (days == 1L) "1 day left" else "$days days left", Modifier.weight(1f), fontSize = 12.sp, color = Muted)
-                TextButton(onClick = restore, enabled = !busy) { Text("Restore", color = Ink) }
-                TextButton(onClick = delete, enabled = !busy) { Text("Delete", color = RailRed) }
+                ThreadTextButton(onClick = restore, enabled = !busy) { Text("Restore", color = Ink) }
+                ThreadTextButton(onClick = delete, enabled = !busy) { Text("Delete", color = RailRed) }
             }
         }
     }

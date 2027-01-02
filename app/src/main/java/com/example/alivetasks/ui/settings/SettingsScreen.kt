@@ -18,7 +18,6 @@ import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -356,27 +355,7 @@ private fun SettingsToggle(
             contentDescription = label
             status?.let { stateDescription = it }
         }
-        if (LocalHomeGlass.current) {
-            Box(
-                semantics.sizeIn(minWidth = 52.dp, minHeight = StandardTouchTarget)
-                    .clip(RoundedCornerShape(HomeControlRadius))
-                    .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    Modifier.size(52.dp, 28.dp)
-                        .dayHomeGlass(14.dp, Paper)
-                        .background(Ink.copy(alpha = if (checked && enabled) .22f else .06f), CircleShape)
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
-                ) {
-                    Box(Modifier.size(20.dp).glassControlHighlight(enabled, neutral = !checked))
-                }
-            }
-        } else {
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
-                colors = settingsSwitchColors(), modifier = semantics)
-        }
+        ThreadSwitch(checked, onChange, modifier = semantics, enabled = enabled, colors = settingsSwitchColors())
     }
 }
 
@@ -404,15 +383,13 @@ private fun settingsControlLabel(default: Color): Color =
 private fun Modifier.settingsControlSurface(): Modifier {
     val tint = secondaryValueFill()
     return if (LocalHomeGlass.current) {
-        if (tint == null) glassButtonFace(SettingsControlRadius)
-        else dayHomeGlass(SettingsControlRadius, Tile, solidFace = tint)
+        dayHomeGlass(SettingsControlRadius, Tile, faceTint = tint?.copy(alpha = .35f))
     } else {
         background(tint ?: settingsValuePillFill(), RoundedCornerShape(SettingsControlRadius))
     }
 }
 
 private val SettingsControlRadius = 8.dp
-private val SettingsControlHeight = 32.dp
 
 
 @Composable
@@ -429,7 +406,7 @@ private fun SettingsWallpaperButton(onClick: () -> Unit, content: @Composable ()
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.sizeIn(minWidth = SettingsControlHeight, minHeight = SettingsControlHeight)
+            Modifier.sizeIn(minWidth = ControlPillHeight, minHeight = ControlPillHeight)
                 .settingsControlSurface()
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
@@ -443,7 +420,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
     val labelColor = settingsControlLabel(if (dark) DarkOnSurfaceVariant else Accent)
     Row(
-        Modifier.heightIn(min = SettingsControlHeight).settingsControlSurface()
+        Modifier.heightIn(min = ControlPillHeight).settingsControlSurface()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -532,25 +509,9 @@ private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: ()
                 stateDescription = currentStyle
             }
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            styles.forEach { style ->
-                val current = style.ordinal == selectedStyle
-                Box(
-                    Modifier.weight(1f).heightIn(min = StandardTouchTarget)
-                        .clip(RoundedCornerShape(SettingsControlRadius))
-                        .semantics { selected = current }
-                        .appHapticClickable {
-                            update(style.ordinal.toFloat())
-                            save()
-                        }
-                        .padding(vertical = 8.dp)
-                        .then(if (current) Modifier.settingsControlSurface() else Modifier),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(style.label, color = if (current) settingsControlLabel(Ink) else Muted, fontSize = 12.sp,
-                        fontFamily = PrimaryFontFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                }
-            }
+        LibraryTabs(styles.map { it.label }, currentStyle, grouped = true) { choice ->
+            update(styles.first { it.label == choice }.ordinal.toFloat())
+            save()
         }
     }
 

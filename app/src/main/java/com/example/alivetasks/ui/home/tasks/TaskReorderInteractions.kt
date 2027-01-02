@@ -23,13 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -165,14 +163,13 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, s
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
-        Surface(
+        ThreadOverlaySurface(
             modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f).navigationBarsPadding().padding(bottom = 14.dp)
                 .onGloballyPositioned { drag.inbox = it.boundsInRoot() },
-            shape = RoundedCornerShape(16.dp),
-            color = targetColor,
-            shadowElevation = 4.dp
+            radius = 16.dp, color = targetColor, shadowElevation = 4.dp
         ) {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            Row(Modifier.then(if (overInbox) Modifier.glassButtonFace(16.dp) else Modifier)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val color = if (overInbox) ActionLabel else Ink
                 Icon(ModernIcons.Inbox, contentDescription = null, tint = color)
@@ -189,7 +186,7 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, s
                     IntOffset(point.x.roundToInt(), point.y.roundToInt())
                 }.width(cardWidth + contentPadding * 2).alpha(if (overInbox) 0.35f else 1f)
             if (plainCard) Box(preview) { card() }
-            else Surface(preview, shape = RoundedCornerShape(12.dp), color = Tile, shadowElevation = 6.dp) {
+            else ThreadOverlaySurface(preview, 12.dp, shadowElevation = 6.dp) {
                 Box(Modifier.padding(contentPadding)) { card() }
             }
         }
@@ -279,12 +276,12 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
                 }
             },
             confirmButton = {
-                TextButton(enabled = valid != null, onClick = {
+                ThreadTextButton(primary = true, enabled = valid != null, onClick = {
                     valid?.let { latestSave(selectedStart, it) }
                     editing = false
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
+            dismissButton = { ThreadTextButton(onClick = { editing = false }) { Text("Cancel") } },
             containerColor = Paper
         )
     }
@@ -317,7 +314,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
     ) {
         ThreadGlassPanel(HomeControlRadius) {
             Row(
-                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                Modifier.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(if (showSchedule) ModernIcons.Clock else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))

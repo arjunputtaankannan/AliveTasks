@@ -63,7 +63,7 @@ internal fun RitualTrendCard(dates: Set<String>, today: LocalDate) {
             TrendPeriod.entries.forEach { option ->
                 val active = option == period
                 Box(Modifier.weight(1f).heightIn(min = 36.dp).clip(shape)
-                    .background(if (active) ActionFill else Paper)
+                    .glassAwareButtonBackground(8.dp, if (active) ActionFill else Paper, shape, emphasized = active)
                     .selectable(selected = active, role = Role.Tab) {
                         if (!active) {
                             feedback()

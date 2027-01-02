@@ -104,7 +104,9 @@ internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clearAtEn
             ReminderClearButton("Clear view", iconSize = 20.dp, onClick = clear)
         } else {
             Box(Modifier.size(32.dp).appHapticClickable(onClick = clear), contentAlignment = Alignment.Center) {
-                Icon(ModernIcons.Close, "Clear view", tint = Muted, modifier = Modifier.size(16.dp))
+                GlassIconFace {
+                    Icon(ModernIcons.Close, "Clear view", tint = Muted, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
