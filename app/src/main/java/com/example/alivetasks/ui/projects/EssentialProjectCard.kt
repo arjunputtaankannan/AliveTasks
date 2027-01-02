@@ -16,7 +16,11 @@ import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 
 @Composable
-internal fun EssentialProjectCard(entry: ProjectWithStats, open: () -> Unit) {
+internal fun EssentialProjectCard(
+    entry: ProjectWithStats,
+    changeDates: suspend (String, String, String) -> Boolean,
+    open: () -> Unit
+) {
     val project = entry.project
     val milestones = entry.milestones
     val next = milestones.filter { it.completedAt == null }.minWithOrNull(milestoneOrder)
@@ -26,26 +30,26 @@ internal fun EssentialProjectCard(entry: ProjectWithStats, open: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp)
             .clip(RoundedCornerShape(radius))
-            .appHapticClickable(role = Role.Button, onClickLabel = "Open Essential project", onClick = open),
-        horizontalArrangement = Arrangement.spacedBy(TaskRailGap)
+            .dayHomeGlass(radius, Tile, balanceReflection = true)
+            .appHapticClickable(role = Role.Button, onClickLabel = "Open Essential project", onClick = open)
+            .padding(start = 12.dp, end = 10.dp, top = 2.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.width(TaskRailWidth).padding(top = 6.dp), contentAlignment = Alignment.Center) {
-            RecordIcon(project.emoji, ModernIcons.Project, project.colorHex, size = TaskRailWidth)
+        Box(Modifier.padding(top = 6.dp).size(32.dp), contentAlignment = Alignment.Center) {
+            RecordIcon(project.emoji, ModernIcons.Project, project.colorHex, size = 32.dp)
         }
-        Column(
-            Modifier.weight(1f).dayHomeGlass(radius, Tile, balanceReflection = true)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Caption("ESSENTIAL PROJECT", Modifier.weight(1f))
-                ListLinkArrow(Muted)
+                ProjectDateLink(project, changeDates)
             }
             Text(project.name, color = Ink, fontFamily = PrimaryFontFamily,
                 fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            next?.let { BodyCaption("Next milestone · ${it.title}") }
+            next?.let { BodyCaption("Next milestone · ${it.title}", Modifier.padding(top = 4.dp)) }
             if (total > 0) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(4.dp))) {
                         Meter(done, total, track = Ink.copy(alpha = .16f))

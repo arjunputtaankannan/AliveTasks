@@ -66,8 +66,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal val LocalCompactHome = compositionLocalOf { false }
-internal val TaskRailWidth = 20.dp
-internal val TaskRailGap: Dp
+private val TaskRailWidth = 20.dp
+private val TaskRailGap: Dp
     @Composable get() = if (LocalCompactHome.current) 8.dp else 12.dp
 internal val TaskFocusIconSize = 20.dp
 internal val TasksActionVerticalPadding = 8.dp

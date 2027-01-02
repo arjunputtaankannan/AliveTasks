@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -98,7 +99,7 @@ internal fun LazyListScope.HomeScreen(
     val selectedEssential = dayContent.essentialId
     val showTodaysEssential = today in selectedDay..(selectedDayEnd ?: selectedDay)
     val firstReorderableId = threadEntries.firstOrNull {
-        it.task.status != "Done" && (!showTodaysEssential || it.task.id != selectedEssential)
+        it.task.canReorderOnHome(dayContent.pinnedEssentialId)
     }?.task?.id
     when (taskFeed) {
         TaskFeedState.Loading -> {
@@ -357,7 +358,9 @@ internal fun LazyListScope.HomeScreen(
     val renderThreadEntry: @Composable (TaskWithRelatedNames, Task?, Modifier) -> Unit = { entry, nextTask, itemModifier ->
         val tutorial = if (!isPast && filteredView == null && entry.task.id == firstReorderableId)
             Modifier.tutorialAnchor(TutorialControl.HomeTask) else Modifier
-        Box(itemModifier.then(dayViewMotion).then(tutorial)) {
+        val canReorder = entry.task.canReorderOnHome(dayContent.pinnedEssentialId)
+        val fixedDuringDrag = !canReorder && drag.active != null
+        Box(itemModifier.then(dayViewMotion).then(tutorial).alpha(if (fixedDuringDrag) .45f else 1f)) {
             if (entry.task.status == "Done") {
                 val task = entry.task
                 val use24HourTime = LocalUse24HourTime.current
@@ -377,7 +380,7 @@ internal fun LazyListScope.HomeScreen(
                     toggle = { complete(entry) }
                 )
             } else {
-                if (isPast || filteredView != null) taskRow(entry, nextTask)
+                if (isPast || filteredView != null || !canReorder) taskRow(entry, nextTask)
                 else DraggableDayTask(entry.task, drag, anytime = false, drop = dropTask,
                     move = previewTaskOrder) {
                     taskRow(entry, nextTask)

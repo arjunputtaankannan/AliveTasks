@@ -404,7 +404,6 @@ internal fun AppHost(
     }
     val feedbackHost = remember { SnackbarHostState() }
     val feedbackScope = rememberCoroutineScope()
-    var completedTasksHiddenForReorder by remember { mutableStateOf(false) }
     val dayViewFade = remember { Animatable(1f) }
     val dayViewMotion = Modifier.graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -802,7 +801,7 @@ internal fun AppHost(
                 feedbackAboveControls -> 80.dp
                 else -> 14.dp
             }
-            val pinnedEssential = selectedEssential.takeIf { selectedDay == today }
+            val pinnedEssential = dayContent.pinnedEssentialId
             val focusedTaskId = timer.taskId.takeIf { selectedDay == today }
             var manualOrderActive by remember { mutableStateOf(false) }
             LaunchedEffect(focusedTaskId) { manualOrderActive = false }
@@ -825,15 +824,8 @@ internal fun AppHost(
                 ordered.pinHomeEssential(pinnedEssential)
             }
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
-            val pendingById = remember(pending) { pending.associateBy { it.task.id } }
-            val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
-            val completedEssential = remember(completed, pinnedEssential) {
-                completed.filter { it.task.id == pinnedEssential }
-            }
-            val hideCompleted = (drag.active != null || completedTasksHiddenForReorder) && !timelineMode
-            val threadEntries = remember(completed, displayedPending, pinnedEssential, hideCompleted) {
-                if (hideCompleted) completedEssential + displayedPending
-                else (completed + displayedPending).pinHomeEssential(pinnedEssential)
+            val threadEntries = remember(completed, orderedPending, pinnedEssential, drag.previewOrder) {
+                homeTaskRows(completed, orderedPending, pinnedEssential, drag.previewOrder)
             }
             val filteredHome = if (destination == ThreadDestination.HOME) {
                 val view by remember(tasks, completed, orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan, selectedEssential) {
@@ -865,7 +857,7 @@ internal fun AppHost(
                 launchScrollHandled = true
             }
             fun previewTaskOrder(task: Task, point: Offset) {
-                if (timelineMode || task.id == pinnedEssential || drag.inbox.contains(point)) return
+                if (timelineMode || !task.canReorderOnHome(pinnedEssential) || drag.inbox.contains(point)) return
                 val ids = drag.previewOrder ?: pendingIds
                 val from = ids.indexOf(task.id)
                 if (from < 0) return
@@ -909,6 +901,7 @@ internal fun AppHost(
                 }
             }
             fun dropTask(task: Task, point: Offset) {
+                if (!timelineMode && !task.canReorderOnHome(pinnedEssential)) return
                 when {
                     drag.inbox.contains(point) -> {
                         mainViewModel.setDayThreadSchedule(task.id, null, null, null) { saved ->
@@ -929,35 +922,10 @@ internal fun AppHost(
                     else -> {
                         val order = drag.previewOrder
                         if (order != null && order.toSet() == pendingIds.toSet() && order != pendingIds) {
-                            val visibleOpenAnchor = scroll.layoutInfo.visibleItemsInfo
-                                .firstOrNull { it.key == task.id }
-                            val anchorId = task.id.takeIf { visibleOpenAnchor != null }
-                            val anchorOffset = visibleOpenAnchor?.offset ?: 0
-                            val anchorBaseIndex = anchorId?.let { id ->
-                                (visibleOpenAnchor?.index ?: 0) - order.indexOf(id)
-                            }
-                            val completedCount = completed.size - completedEssential.size
                             manualOrderActive = true
                             plan.prioritize(order)
                             performHaptic()
-                            completedTasksHiddenForReorder = true
-                            feedbackScope.launch {
-                                if (feedbackHost.currentSnackbarData?.visuals?.actionLabel == null) {
-                                    feedbackHost.currentSnackbarData?.dismiss()
-                                }
-                                feedbackScope.launch {
-                                    feedbackHost.showSnackbar("Task order updated", duration = SnackbarDuration.Short)
-                                }
-                                delay(350)
-                                completedTasksHiddenForReorder = false
-                                withFrameNanos { }
-                                val anchorIndex = anchorId?.let { id ->
-                                    (anchorBaseIndex ?: 0) + completedCount + order.indexOf(id)
-                                } ?: -1
-                                if (anchorIndex >= 0) {
-                                    scroll.scrollToItem(anchorIndex, scrollOffset = -anchorOffset)
-                                }
-                            }
+                            showFeedback("Task order updated")
                         }
                     }
                 }
@@ -1170,7 +1138,7 @@ internal fun AppHost(
                         val pageContent = if (pageDay == selectedDay) dayContent
                             else rememberHomeDayContent(tasks, backlog, pageDay, today, pagePlan)
                         val pageEntries = if (active) threadEntries
-                            else (pageContent.completed + pageContent.pending).pinHomeEssential(pageContent.essentialId.takeIf { pageDay == today })
+                            else homeTaskRows(pageContent.completed, pageContent.pending, pageContent.pinnedEssentialId)
                         val pageFilteredHome = if (active || destination != ThreadDestination.HOME) filteredHome
                             else homeTaskView(tasks, pageEntries, homeFilters, pageDay, pageEnd, today, pagePlan, pageContent.essentialId)
                         val pageFilters = if (active || !isCollection) filters else {
@@ -1254,7 +1222,7 @@ internal fun AppHost(
                                         dailyRitualsEnabled = dailyRitualsEnabled,
                                         essentialProjectContent = {
                                             essentialProject?.let { entry ->
-                                                EssentialProjectCard(entry) {
+                                                EssentialProjectCard(entry, mainViewModel::changeProjectDates) {
                                                     visit("Project/${entry.project.id}")
                                                 }
                                             }

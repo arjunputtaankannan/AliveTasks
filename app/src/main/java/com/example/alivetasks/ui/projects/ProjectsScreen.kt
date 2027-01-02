@@ -4,18 +4,9 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.MainViewModel
 import androidx.compose.runtime.*
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.isEssential
@@ -142,9 +133,8 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val priority = project.priority.orEmpty()
     val canEdit = !archived && !selection.active
     val status = entry.collectionStatus()
-    val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
     CollectionEntryRow(project.id, selection, project.name, project.emoji, "Open project",
-        { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.Project,
+        { visit("Project/${project.id}") }, dateLabel = project.shortDateRange().ifBlank { null }, fallbackIcon = ModernIcons.Project,
         colorHex = project.colorHex,
         contextContent = {
             if (status != "Active") Caption(status.uppercase())
@@ -154,18 +144,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
             } else if (priority.isNotBlank()) PriorityText(priority)
         },
         dateContent = if (canEdit) ({
-            ProjectScheduleButton(project, vm, enabled = true) { open ->
-                Row(Modifier.heightIn(min = 32.dp)
-                    .appHapticClickable(role = Role.Button, onClickLabel = "Edit project dates", onClick = open),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (dates.isBlank()) {
-                        Icon(ModernIcons.RoundedCalendar, null, tint = Muted, modifier = Modifier.size(14.dp))
-                    }
-                    Caption(dates.ifBlank { "Set dates" })
-                    ListLinkArrow(Muted)
-                }
-            }
+            ProjectDateLink(project, vm::changeProjectDates)
         }) else null,
         trailing = {
             DetailOptionsMenu("Project options", compact = true) { dismiss ->

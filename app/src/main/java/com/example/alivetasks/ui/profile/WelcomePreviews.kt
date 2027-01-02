@@ -262,7 +262,7 @@ private fun PlanPreview() {
             milestones = listOf(ProjectMilestone(id = "welcome-draft", projectId = "welcome-project", title = "First draft"))
         )
     }
-    EssentialProjectCard(essentialProject, open = {})
+    EssentialProjectCard(essentialProject, changeDates = { _, _, _ -> false }, open = {})
     RitualCards(rituals, today, plan, history = {}, update = {}, toggle = {})
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(Modifier.height(if (LocalHomeGlass.current) GlassControlHeight else 38.dp).clip(RoundedCornerShape(12.dp))

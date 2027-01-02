@@ -136,7 +136,9 @@ internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (thi
 }
 
 @Composable
-internal fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggle: () -> Unit) {
+internal fun TaskGroupHeader(
+    title: String, count: Int, expanded: Boolean, completed: Int? = null, toggle: () -> Unit
+) {
     Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)
             .semantics { heading(); stateDescription = if (expanded) "Expanded" else "Collapsed" }
@@ -148,7 +150,7 @@ internal fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggl
     ) {
         Text(title, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
-        Caption(count.toString())
+        if (completed != null) CompletionCount(completed, count) else Caption(count.toString())
         Icon(if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
             null, tint = Muted, modifier = Modifier.size(20.dp))
     }

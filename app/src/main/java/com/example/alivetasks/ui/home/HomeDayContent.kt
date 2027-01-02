@@ -2,6 +2,7 @@ package com.example.alivetasks.ui.home
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.model.isOverdueOn
@@ -24,7 +25,24 @@ internal data class HomeDayContent(
     val overdue: List<TaskWithRelatedNames>,
     val waiting: List<TaskWithRelatedNames>,
     val essentialId: String?
-)
+) {
+    // Pin the Essential scheduled for the displayed day, even when planning ahead.
+    val pinnedEssentialId = rows.firstOrNull {
+        TaskPriority.from(it.task.priority) == TaskPriority.Essential
+    }?.task?.id
+}
+
+internal fun Task.canReorderOnHome(pinnedId: String?): Boolean = status != "Done" && id != pinnedId
+
+internal fun homeTaskRows(
+    completed: List<TaskWithRelatedNames>,
+    pending: List<TaskWithRelatedNames>,
+    pinnedId: String?,
+    previewOrder: List<String>? = null
+): List<TaskWithRelatedNames> {
+    val open = if (previewOrder == null) pending else pending.sortedWith(dayTaskOrder(previewOrder))
+    return (completed + open).pinHomeEssential(pinnedId)
+}
 
 internal data class HomeTaskView(
     val sections: List<CollectionSection<TaskWithRelatedNames>>,

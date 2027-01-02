@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.projects
+import android.content.Context
 import com.example.alivetasks.reminder.decodeReminderRules
 import com.example.alivetasks.reminder.encodeReminderRules
 import kotlinx.coroutines.launch
@@ -18,6 +19,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,10 +30,32 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 
+internal fun Project.shortDateRange(): String = listOfNotNull(startDate, endDate)
+    .filter(String::isNotBlank).distinct().joinToString(" – ", transform = ::shortDate)
+
 @Composable
-internal fun ProjectScheduleButton(
+internal fun ProjectDateLink(project: Project, changeDates: suspend (String, String, String) -> Boolean) {
+    val dates = project.shortDateRange()
+    ProjectScheduleButton(project, changeDates, enabled = true) { open ->
+        Row(
+            Modifier.heightIn(min = 32.dp)
+                .appHapticClickable(role = Role.Button, onClickLabel = "Edit project dates", onClick = open),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (dates.isBlank()) {
+                Icon(ModernIcons.RoundedCalendar, null, tint = Muted, modifier = Modifier.size(14.dp))
+            }
+            Caption(dates.ifBlank { "Set dates" })
+            ListLinkArrow(Muted)
+        }
+    }
+}
+
+@Composable
+private fun ProjectScheduleButton(
     project: Project,
-    vm: MainViewModel,
+    changeDates: suspend (String, String, String) -> Boolean,
     enabled: Boolean,
     trigger: @Composable (() -> Unit) -> Unit
 ) {
@@ -40,7 +66,7 @@ internal fun ProjectScheduleButton(
         dueStartDate = startDate, dueEndDate = project.endDate, startTime = project.startTime)
     ListScheduleButton(schedule, LocalDate.now(), null, enabled = enabled, dateOnly = true, trigger = trigger) { start, end, _, _, _ ->
         scope.launch {
-            if (!vm.changeProjectDates(project.id, start.toString(), end.toString())) conflict = true
+            if (!changeDates(project.id, start.toString(), end.toString())) conflict = true
         }
     }
     if (conflict) ThreadAlertDialog(
@@ -80,7 +106,10 @@ internal fun ProjectDetailScreen(
             editingReminder = false
         }
     }
-    var showNotes by rememberSaveable(project.id) { mutableStateOf(true) }
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("collection_views", Context.MODE_PRIVATE) }
+    var showTasks by remember(preferences) { mutableStateOf(preferences.getBoolean("projectDetail.tasksExpanded", true)) }
+    var showNotes by remember(preferences) { mutableStateOf(preferences.getBoolean("projectDetail.notesExpanded", true)) }
     var adding by rememberSaveable(project.id) { mutableStateOf(false) }
     var expanded by rememberSaveable(project.id) { mutableStateOf(false) }
     val steps = remember(entry.milestones) { entry.milestones.sortedWith(milestoneOrder) }
@@ -159,9 +188,8 @@ internal fun ProjectDetailScreen(
                     showRings = true
                 )
                 Column {
-                    ProjectScheduleButton(project, vm, enabled = !archived) { open ->
-                        DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
-                            .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
+                    ProjectScheduleButton(project, vm::changeProjectDates, enabled = !archived) { open ->
+                        DetailProperty("Schedule", project.shortDateRange().ifBlank { "Set dates" },
                             !archived, leadingIcon = ModernIcons.RoundedCalendar,
                             action = open)
                     }
@@ -187,12 +215,17 @@ internal fun ProjectDetailScreen(
                 vm.toggleProjectMilestone(step.id, step.completedAt == null) { notify("Couldn’t update the milestone.") }
             }
         }
-        if (projectTasks.isEmpty()) item {
+        item(key = "project-tasks-header") {
+            TaskGroupHeader("Tasks", projectTasks.size, showTasks, completed = done.size) {
+                showTasks = !showTasks
+                preferences.edit().putBoolean("projectDetail.tasksExpanded", showTasks).apply()
+            }
+        }
+        if (showTasks && projectTasks.isEmpty()) item {
             CollectionEmptyContent("No tasks in this project yet.",
                 Modifier.fillMaxWidth().heightIn(min = 116.dp),
                 detail = if (archived) "Restore the project to add tasks." else "Use Add task below to start planning this project.")
-        } else {
-            item { Caption("TASKS", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+        } else if (showTasks) {
             itemsIndexed(projectTasks, key = { _, entry -> "task-${entry.task.id}" }) { index, entry ->
                 Box(Modifier.animateItem()) {
                     ProjectWorkRow(entry.task, projectTasks.getOrNull(index + 1)?.task, railCompletions[entry.task.id],
@@ -201,7 +234,12 @@ internal fun ProjectDetailScreen(
             }
         }
         if (projectNotes.isNotEmpty() || taskNotes.isNotEmpty()) {
-            item { TaskGroupHeader("Notes", projectNotes.size + taskNotes.size, showNotes) { showNotes = !showNotes } }
+            item(key = "project-notes-header") {
+                TaskGroupHeader("Notes", projectNotes.size + taskNotes.size, showNotes) {
+                    showNotes = !showNotes
+                    preferences.edit().putBoolean("projectDetail.notesExpanded", showNotes).apply()
+                }
+            }
             if (showNotes) {
                 listOf("PROJECT NOTES" to projectNotes, "TASK NOTES" to taskNotes).forEach { (label, entries) ->
                     if (entries.isNotEmpty()) {
