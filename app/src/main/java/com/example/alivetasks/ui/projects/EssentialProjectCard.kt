@@ -50,22 +50,43 @@ internal fun EssentialProjectCard(
             Text(project.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
                 fontSize = 16.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        next?.let {
-            Row(Modifier.padding(start = contentInset, top = 2.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(ModernIcons.MilestonePin, "Next milestone", Modifier.size(16.dp), tint = Muted)
-                Text(it.title, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp,
-                    lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val compact = LocalCompactHome.current
+        val details = Modifier.fillMaxWidth().padding(start = contentInset)
+        if (compact && next != null && total > 0) {
+            Row(details.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NextMilestone(next.title, Modifier.weight(1f))
+                ProjectTaskProgress(done, total, Modifier.weight(1f))
+            }
+        } else {
+            next?.let { NextMilestone(it.title, details.padding(top = 2.dp)) }
+            if (total > 0) {
+                ProjectTaskProgress(done, total, details.padding(top = 4.dp), showLabel = !compact)
             }
         }
-        if (total > 0) {
-            Row(Modifier.fillMaxWidth().padding(start = contentInset, top = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(4.dp))) {
-                    Meter(done, total, track = Ink.copy(alpha = .16f))
-                }
-                CompletionCount(done, total, suffix = if (total == 1) " task" else " tasks")
-            }
+    }
+}
+
+@Composable
+private fun NextMilestone(title: String, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(ModernIcons.MilestonePin, "Next milestone", Modifier.size(16.dp), tint = Muted)
+        Text(title, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp,
+            lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ProjectTaskProgress(done: Int, total: Int, modifier: Modifier, showLabel: Boolean = false) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (showLabel) 10.dp else 6.dp)) {
+        Box(Modifier.weight(1f).clip(RoundedCornerShape(4.dp))) {
+            Meter(done, total, track = Ink.copy(alpha = .16f))
         }
+        CompletionCount(done, total, suffix = when {
+            !showLabel -> ""
+            total == 1 -> " task"
+            else -> " tasks"
+        })
     }
 }

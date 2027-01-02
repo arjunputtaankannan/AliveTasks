@@ -262,7 +262,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 }
             },
             focusAction = {
-                if (!isDone && !archived) TaskFocusButton(iconOnly = true, focus = focus)
+                if (!isDone && !archived) TaskFocusButton(iconOnly = true, taskList = true, focus = focus)
             },
             completionAction = {
                 if (archived) {
@@ -367,7 +367,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     scheduleActions?.invoke()
                 }
                 if (!isDone && !archived) {
-                    TaskFocusButton(iconOnlyFocus, focus = focus)
+                    TaskFocusButton(iconOnlyFocus, taskList = true, focus = focus)
                 }
                 if (archived) {
                     Box(

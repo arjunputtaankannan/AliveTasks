@@ -70,6 +70,7 @@ private val TaskRailWidth = 20.dp
 private val TaskRailGap: Dp
     @Composable get() = if (LocalCompactHome.current) 8.dp else 12.dp
 internal val TaskFocusIconSize = 20.dp
+private val TaskListMarkSize = 22.dp
 internal val TasksActionVerticalPadding = 8.dp
 
 internal val PrimaryFontFamily: FontFamily
@@ -691,7 +692,7 @@ internal fun ThreadRow(
                     val action = if (focusPaused) "Resume" else "Focus"
                     TaskQueueAction("$action · $focusElapsed", onClick = focus)
                 } else {
-                    TaskFocusButton(iconOnly = true, focus = focus, label = if (essential) "Start" else "Focus")
+                    TaskFocusButton(iconOnly = true, taskList = true, focus = focus, label = if (essential) "Start" else "Focus")
                 }
             }
         },
@@ -884,7 +885,7 @@ internal fun TaskCompletionCheckbox(
         contentAlignment = Alignment.TopCenter
     ) {
         Box(Modifier.height(markHeight), contentAlignment = Alignment.Center) {
-            TaskCheckboxMark(checked, Modifier.clearAndSetSemantics {}, size = 22.dp)
+            TaskCheckboxMark(checked, Modifier.clearAndSetSemantics {}, size = TaskListMarkSize)
         }
     }
 }
@@ -926,15 +927,23 @@ internal fun compactListDividerColor(): Color =
 
 
 @Composable
-internal fun TaskFocusButton(iconOnly: Boolean, label: String = "Focus", focus: () -> Unit) {
-    val radius = HomeControlRadius
+internal fun TaskFocusButton(iconOnly: Boolean, label: String = "Focus", taskList: Boolean = false, focus: () -> Unit) {
+    val radius = if (taskList) TaskListMarkSize * .315f else HomeControlRadius
     Box(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(radius))
             .appHapticClickable(role = Role.Button, onClick = focus),
         contentAlignment = Alignment.Center
     ) {
-        if (iconOnly && LocalHomeGlass.current) {
+        if (taskList) {
+            val face = if (iconOnly) Modifier.size(TaskListMarkSize) else Modifier.heightIn(min = TaskListMarkSize)
+            Row(face.glassAwareButtonBackground(radius, Tile, emphasized = false),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                TaskFocusPlayIcon(if (iconOnly) Modifier.semantics { contentDescription = label } else Modifier)
+                if (!iconOnly) Text(label, Modifier.padding(end = 6.dp), color = Ink,
+                    fontFamily = PrimaryFontFamily, fontSize = 11.sp)
+            }
+        } else if (iconOnly && LocalHomeGlass.current) {
             GlassIconFace { TaskFocusPlayIcon(Modifier.semantics { contentDescription = label }) }
         } else ThreadGlassPanel(radius) {
             Row(
