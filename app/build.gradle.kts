@@ -28,6 +28,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("boolean", "PLAY_UPDATES", "false")
         // Public client ID only. Register the backup redirect URI under Mobile and desktop applications in Entra.
         val microsoftBackupClientId = providers.gradleProperty("aliveMicrosoftBackupClientId").orNull.orEmpty().trim()
         require(microsoftBackupClientId.isBlank() || runCatching {
@@ -54,6 +55,7 @@ android {
             isCrunchPngs = false
         }
         release {
+            buildConfigField("boolean", "PLAY_UPDATES", "true")
             if (releaseSigningPropertiesFile.isFile) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -62,8 +64,13 @@ android {
                 "proguard-rules.pro",
             )
         }
-        create("staging") {
+        create("github") {
             initWith(getByName("release"))
+            buildConfigField("boolean", "PLAY_UPDATES", "false")
+            matchingFallbacks += "release"
+        }
+        create("staging") {
+            initWith(getByName("github"))
             applicationIdSuffix = stagingApplicationIdSuffix
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
@@ -101,8 +108,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.android.gms:play-services-auth:21.4.0")
+    implementation("com.google.android.play:app-update:2.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("net.openid:appauth:0.11.1")
     implementation("androidx.work:work-runtime-ktx:2.10.5")
@@ -125,4 +134,19 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences) 
     implementation(libs.androidx.core.splashscreen)
+}
+
+// Include Android's version code in the asset so the app needn't guess from release tags.
+tasks.register("githubReleaseApk") {
+    group = "build"
+    description = "Build the signed APK for GitHub Releases."
+    val signed = releaseSigningPropertiesFile.isFile
+    val apk = layout.buildDirectory.file("outputs/apk/github/app-github.apk")
+    val output = layout.buildDirectory.file("outputs/github/AliveTasks-${android.defaultConfig.versionCode}.apk")
+    if (signed) dependsOn("assembleGithub")
+    doLast {
+        check(signed) { "Configure app/release-signing.properties to sign the release APK." }
+        apk.get().asFile.copyTo(output.get().asFile, overwrite = true)
+        logger.lifecycle("GitHub release APK: ${output.get().asFile}")
+    }
 }

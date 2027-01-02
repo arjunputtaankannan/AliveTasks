@@ -57,6 +57,8 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
     var templatePage by rememberSaveable { mutableStateOf<TemplatePage?>(null) }
     var showPriorityColors by rememberSaveable { mutableStateOf(false) }
     var showBackup by rememberSaveable { mutableStateOf(false) }
+    var checkingUpdates by rememberSaveable { mutableStateOf(false) }
+    if (checkingUpdates) AppUpdateDialog { checkingUpdates = false }
     if (showBackup) {
         BackupSettingsPage(vm, onBack = { showBackup = false })
         return
@@ -318,6 +320,13 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                         Text(message, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
                             fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                     }
+            }
+        }
+        item(key = "updates") {
+            SettingsSection("App updates") {
+                SettingsLink("Check for updates", ModernIcons.BackupImport, installedVersionLabel) {
+                    checkingUpdates = true
+                }
             }
         }
         item(key = "customer-support") {
